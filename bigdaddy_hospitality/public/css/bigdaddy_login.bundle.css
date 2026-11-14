@@ -21,51 +21,119 @@ body[data-path="update-password"] .web-footer {
 	display: none !important;
 }
 
-/* ---- sign-in card ---- */
+/* ---- sign-in card: plain white, no coloured edge ---- */
 body[data-path="login"] .login-content.page-card,
 body[data-path="update-password"] .page-card {
 	position: relative;
 	z-index: 2;
 	background: #fff;
-	border: none;
-	border-top: 4px solid #d3ad3c;
-	border-radius: 16px;
-	box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(211, 173, 60, 0.25);
+	border: none !important;
+	border-radius: 14px;
+	padding: 40px 40px 32px !important;
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
 }
-body[data-path="login"] .page-card-head::before {
-	content: "STAFF PORTAL";
-	display: block;
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.22em;
-	color: #a07f1d;
+body[data-path="login"] .page-card-head {
+	gap: 0 !important;
+}
+body[data-path="login"] .page-card-head-text {
+	gap: 6px !important;
 }
 body[data-path="login"] .app-logo {
-	max-height: 70px !important;
+	max-height: 56px !important;
 	width: auto !important;
 	height: auto !important;
+	margin-bottom: 20px;
 }
 body[data-path="login"] .page-card-head-text h4,
 body[data-path="login"] .page-card-head-text .h4 {
-	color: #110d1b;
+	color: #16121f !important;
+	font-size: 24px !important;
+	font-weight: 600 !important;
+	letter-spacing: -0.01em;
+	line-height: 1.25;
+}
+body[data-path="login"] .page-card-subtitle {
+	color: #6b6878 !important;
+	font-size: 14px !important;
+}
+
+/* fields */
+body[data-path="login"] .form-signin .page-card-body {
+	gap: 18px !important;
+}
+body[data-path="login"] .form-group label {
+	color: #2f2b3a !important;
+	font-size: 13px !important;
+	font-weight: 500;
+}
+body[data-path="login"] .email-field,
+body[data-path="login"] .password-field {
+	width: 100%;
+}
+body[data-path="login"] .form-control {
+	height: 42px !important;
+	padding: 0 12px !important;
+	font-size: 14px !important;
+	color: #16121f !important;
+	background: #f7f7f9 !important;
+	border: 1px solid #e1e0e7 !important;
+	border-radius: 8px !important;
+	box-shadow: none !important;
+	transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+body[data-path="login"] .form-control::placeholder {
+	color: #a3a1ad;
+}
+body[data-path="login"] .form-control:hover {
+	border-color: #c9c7d3 !important;
 }
 body[data-path="login"] .form-control:focus {
+	background: #fff !important;
 	border-color: #452f78 !important;
-	box-shadow: 0 0 0 3px rgba(69, 47, 120, 0.18) !important;
+	box-shadow: 0 0 0 3px rgba(69, 47, 120, 0.15) !important;
 }
+body[data-path="login"] .toggle-password {
+	color: #8a8796;
+}
+body[data-path="login"] a[href="#forgot"] {
+	color: #452f78 !important;
+	font-size: 13px !important;
+	font-weight: 500;
+}
+body[data-path="login"] a[href="#forgot"]:hover {
+	text-decoration: underline;
+}
+
+/* actions */
 body[data-path="login"] .es-button[data-variant="solid"],
 body[data-path="update-password"] .es-button[data-variant="solid"] {
-	background: linear-gradient(180deg, #54398f 0%, #452f78 100%) !important;
+	height: 44px !important;
+	background: #452f78 !important;
 	color: #fff !important;
 	border: none !important;
+	border-radius: 8px !important;
+	font-size: 15px !important;
 	font-weight: 600;
-	letter-spacing: 0.02em;
+	box-shadow: 0 1px 2px rgba(17, 13, 27, 0.2);
+	transition: background 0.15s;
 }
-body[data-path="login"] .es-button[data-variant="solid"]:hover {
+body[data-path="login"] .es-button[data-variant="solid"]:hover,
+body[data-path="update-password"] .es-button[data-variant="solid"]:hover {
 	background: #3a2766 !important;
 }
-body[data-path="login"] .btn-login-option {
-	border: 1px solid rgba(69, 47, 120, 0.2) !important;
+/* email-link sign-in needs an outgoing mail account, which is not configured yet */
+body[data-path="login"] .btn-login-with-email-link {
+	display: none !important;
+}
+body[data-path="login"] .form-signin::after {
+	content: "Authorised Big Daddy staff only. Access is logged.";
+	display: block;
+	margin-top: 4px;
+	padding-top: 18px;
+	border-top: 1px solid #eeedf2;
+	text-align: center;
+	color: #8a8796;
+	font-size: 12px;
 }
 
 /* ---- desktop: brand hero on the left ---- */
@@ -83,7 +151,8 @@ body[data-path="login"] .btn-login-option {
 	body[data-path="login"] .login-content.page-card {
 		margin-left: auto !important;
 		margin-right: 6% !important;
-		max-width: 400px;
+		max-width: 420px;
+		width: 420px;
 	}
 	/* card logo is redundant next to the hero logo */
 	body[data-path="login"] .login-content .app-logo {
@@ -124,7 +193,8 @@ body[data-path="login"] .btn-login-option {
 /* ---- tablet / phone ---- */
 @media (max-width: 991.98px) {
 	body[data-path="login"] .login-content.page-card {
-		margin: 6vh auto !important;
+		padding: 32px 24px 24px !important;
+		margin: 6vh 16px !important;
 		max-width: 420px;
 		height: auto !important;
 		min-height: 0 !important;

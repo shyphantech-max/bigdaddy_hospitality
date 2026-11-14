@@ -302,6 +302,7 @@ add_to_apps_screen = [
 # Brand theme (desk) and branded login / web pages
 app_include_css = ["bigdaddy_theme.bundle.css"]
 web_include_css = ["bigdaddy_login.bundle.css"]
+web_include_js = ["bigdaddy_login.bundle.js"]
 
 website_context = {
 	"favicon": "/assets/bigdaddy_hospitality/images/bd-favicon.png",
