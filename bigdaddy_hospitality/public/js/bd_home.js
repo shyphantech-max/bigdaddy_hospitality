@@ -17,19 +17,20 @@
 /* the app tiles move into the top bar */
 #page-desktop .desktop-container .icons-container { display: none !important; }
 
-.bd-appnav { display: flex; align-items: center; gap: 4px; margin-left: 16px; margin-right: auto; padding: 3px; border: 1px solid #e6e4ec;
+.bd-appnav { display: flex; align-items: center; gap: 4px; height: 36px; padding: 3px; border: 1px solid #e6e4ec;
 	border-radius: 10px; background: #f7f6fa; }
-.bd-appnav a { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 7px;
+.bd-appnav a { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 7px;
 	color: #3d3a4a; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
 	border: 1px solid transparent; transition: border-color .15s ease, background .15s ease; }
 .bd-appnav a:hover, .bd-appnav a:focus-visible { border-color: #452f78; background: #fff; text-decoration: none; color: #1f1a2e; }
 .bd-appnav img { width: 18px; height: 18px; object-fit: contain; border-radius: 4px; }
-@media (max-width: 1000px) { .bd-appnav span { display: none; } }
+.bd-appnav-label { font-size: 12px; font-weight: 600; color: #8a8796; padding: 0 6px 0 8px; }
+@media (max-width: 1000px) { .bd-appnav a span, .bd-appnav-label { display: none; } }
 
 .bd-home { width: 100%; color: #1f1a2e; }
 /* lucide icons are outlines: stroke, not fill */
 .bd-ico svg, .bd-btn svg, .bd-menu svg, .bd-appnav svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#page-desktop .desktop-navbar .search-widget-wrapper { margin-right: 16px; }
+
 .bd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .bd-head h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; color: #1f1a2e; }
 .bd-head-sub { margin-top: 4px; font-size: 13px; color: #6b6878; }
@@ -195,23 +196,22 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 	}
 
 	function build_appnav(container) {
-		const navbar = document.querySelector("#page-desktop .desktop-navbar");
-		if (!navbar || navbar.querySelector(".bd-appnav")) return;
+		const slot = container.querySelector(".bd-home .bd-head-actions");
+		if (!slot || slot.querySelector(".bd-appnav")) return;
 		const tiles = [...container.querySelectorAll(".icons-container .desktop-icon")];
-		if (!tiles.length) return;
-		const apps = tiles.map((t) => ({
-			label: (t.querySelector(".icon-title") || {}).textContent || "",
-			href: (t.querySelector(".icon-title") || t.querySelector("a") || {}).getAttribute?.("href"),
-			img: (t.querySelector("img.app-icon") || {}).src,
-		})).filter((a) => a.href);
+		const apps = tiles.map((t) => {
+			const link = t.querySelector(".icon-title");
+			return { label: link ? link.textContent.trim() : "", href: link && link.getAttribute("href"),
+				img: (t.querySelector("img.app-icon") || {}).src };
+		}).filter((a) => a.href);
+		if (!apps.length) return;
 		apps.sort((a, b) => (b.href === "/desk/guest-pass") - (a.href === "/desk/guest-pass"));
 		const nav = document.createElement("nav");
 		nav.className = "bd-appnav";
 		nav.setAttribute("aria-label", __("Apps"));
-		nav.innerHTML = apps.map((a) => `<a href="${esc(a.href)}" title="${esc(a.label.trim())}">
-			${a.img ? `<img src="${esc(a.img)}" alt="">` : ""}<span>${esc(a.label.trim())}</span></a>`).join("");
-		const home = navbar.querySelector(".navbar-home");
-		home ? home.after(nav) : navbar.prepend(nav);
+		nav.innerHTML = `<span class="bd-appnav-label">${esc(__("Apps"))}</span>` + apps.map((a) =>
+			`<a href="${esc(a.href)}" title="${esc(a.label)}">${a.img ? `<img src="${esc(a.img)}" alt="">` : ""}<span>${esc(a.label)}</span></a>`).join("");
+		slot.prepend(nav);
 	}
 
 	function render(container) {
