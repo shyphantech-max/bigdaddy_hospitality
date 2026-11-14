@@ -312,7 +312,34 @@ before_install = "bigdaddy_hospitality.setup.install.before_install"
 after_install = "bigdaddy_hospitality.setup.install.after_install"
 after_migrate = "bigdaddy_hospitality.setup.install.after_migrate"
 
-doctype_js = {}
+doctype_js = {
+	"Material Request": "public/js/material_request.js",
+	"Stock Entry": "public/js/stock_entry.js",
+}
+
+doc_events = {
+	"Material Request": {
+		"validate": "bigdaddy_hospitality.overrides.material_request.validate",
+		"on_submit": "bigdaddy_hospitality.overrides.material_request.on_submit",
+		"on_cancel": "bigdaddy_hospitality.overrides.material_request.on_cancel",
+		"on_update_after_submit": "bigdaddy_hospitality.overrides.material_request.on_update_after_submit",
+	},
+	"Stock Entry": {
+		"validate": "bigdaddy_hospitality.overrides.stock_entry.validate",
+		# runs after ERPNext's own on_submit/on_cancel hook has updated the indent's issued qty
+		"on_submit": "bigdaddy_hospitality.overrides.stock_entry.on_submit",
+		"on_cancel": "bigdaddy_hospitality.overrides.stock_entry.on_cancel",
+	},
+	"Item Tax Template": {
+		"validate": "bigdaddy_hospitality.overrides.taxes.item_tax_template_validate",
+	},
+	"Sales Invoice": {
+		"before_submit": "bigdaddy_hospitality.overrides.taxes.block_unapproved_vat",
+	},
+	"Purchase Invoice": {
+		"before_submit": "bigdaddy_hospitality.overrides.taxes.block_unapproved_vat",
+	},
+}
 
 jinja = {"methods": ["bigdaddy_hospitality.utils.qr_data_uri"]}
 

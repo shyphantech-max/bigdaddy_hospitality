@@ -7,6 +7,7 @@ outlet names must be confirmed by the client before go-live; every seeded record
 import frappe
 from frappe import _
 
+from bigdaddy_hospitality.setup.custom_fields import make_custom_fields
 from bigdaddy_hospitality.setup.permissions import ensure_cashier_permissions
 
 ROLES = {
@@ -96,12 +97,14 @@ def before_install():
 
 def after_install():
 	create_roles()
+	make_custom_fields()
 	ensure_cashier_permissions()
 	apply_branding()
 
 
 def after_migrate():
 	create_roles()
+	make_custom_fields()
 	ensure_cashier_permissions()
 
 

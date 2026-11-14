@@ -14,6 +14,10 @@ CASHIER_RIGHTS = {
 	"Sales Invoice": ("read", "write", "create", "submit", "print", "email"),
 	"Payment Entry": ("read", "write", "create", "submit", "print"),
 	"Mode of Payment": ("read",),
+	# POS billing at outlets: open/close the cashier shift
+	"POS Opening Entry": ("read", "write", "create", "submit", "print"),
+	"POS Closing Entry": ("read", "write", "create", "submit", "print"),
+	"POS Profile": ("read",),
 }
 
 

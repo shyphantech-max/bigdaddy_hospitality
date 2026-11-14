@@ -21,7 +21,7 @@ DEPARTMENTS = [
 ]
 
 ROLE_PROFILES = {
-	"BD General Manager": ["Big Daddy Manager", "Accounts Manager", "Sales Manager", "Purchase Manager",
+	"BD General Manager": ["Big Daddy Manager", "BD Department Requester", "Accounts Manager", "Sales Manager", "Purchase Manager",
 		"Stock Manager", "Report Manager", "Analytics"],
 	"BD IT Administrator": ["System Manager", "Big Daddy Manager", "Report Manager"],
 	"BD Finance Head": ["Accounts Manager", "Accounts User", "Report Manager", "Analytics"],
@@ -30,10 +30,10 @@ ROLE_PROFILES = {
 	"BD Purchase Executive": ["Purchase User", "Stock User"],
 	"BD Stores Head": ["Stock Manager", "Stock User", "Item Manager"],
 	"BD Store Keeper": ["Stock User"],
-	"BD Front Office Head": ["Entry Desk", "Sales User", "BD Cashier", "Report Manager"],
+	"BD Front Office Head": ["Entry Desk", "Sales User", "BD Cashier", "Report Manager", "BD Department Requester"],
 	"BD Entry Desk Executive": ["Entry Desk", "Sales User", "BD Cashier"],
-	"BD F&B Manager": ["Big Daddy Manager", "Outlet Captain", "Stock User", "Sales User"],
-	"BD Outlet Captain": ["Outlet Captain"],
+	"BD F&B Manager": ["Big Daddy Manager", "Outlet Captain", "Stock User", "Sales User", "BD Department Requester"],
+	"BD Outlet Captain": ["Outlet Captain", "Sales User", "BD Cashier", "BD Department Requester"],
 	"BD Sales & Bookings": ["Sales Manager", "Sales User", "Entry Desk", "BD Cashier"],
 	"BD Auditor": ["Auditor", "Report Manager"],
 }
@@ -71,9 +71,11 @@ def _password(length=14):
 
 
 def setup_staff(company: str, domain: str = "bigdaddy.in") -> list[dict]:
+	from bigdaddy_hospitality.setup.operations import ensure_requester_role
 	from bigdaddy_hospitality.setup.permissions import ensure_cashier_permissions
 
 	ensure_cashier_permissions()
+	ensure_requester_role()
 	abbr = frappe.db.get_value("Company", company, "abbr")
 	if not abbr:
 		frappe.throw(f"Company {company} not found")
