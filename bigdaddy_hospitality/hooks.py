@@ -302,7 +302,7 @@ add_to_apps_screen = [
 # Brand theme (desk) and branded login / web pages
 app_include_css = ["bigdaddy_theme.bundle.css"]
 # plain static file (no build step); bump ?v= when it changes so browsers fetch the new copy
-app_include_js = ["/assets/bigdaddy_hospitality/js/bd_home.js?v=12"]
+app_include_js = ["/assets/bigdaddy_hospitality/js/bd_home.js?v=13"]
 web_include_css = ["bigdaddy_login.bundle.css"]
 web_include_js = ["bigdaddy_login.bundle.js"]
 

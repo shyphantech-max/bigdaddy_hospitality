@@ -119,6 +119,35 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 .bd-empty { padding: 28px 0 12px; text-align: center; color: #6b6878; font-size: 13px; }
 .bd-empty b { display: block; color: #1e7a43; font-size: 14px; margin-bottom: 2px; }
 
+/* operations */
+.bd-ops { margin-top: 16px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.bd-ops > .bd-card { min-width: 0; }
+.bd-seg { display: inline-flex; padding: 2px; border: 1px solid #e6e4ec; border-radius: 8px; background: #f7f6fa; }
+.bd-seg button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+	color: #6b6878; cursor: pointer; }
+.bd-seg button.on { background: #fff; color: #452f78; box-shadow: 0 0 0 1px #e6e4ec; }
+.bd-table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px; }
+.bd-table th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+	color: #8a8796; padding: 8px 10px; border-bottom: 1px solid #ecebf1; }
+.bd-table td { padding: 10px; border-bottom: 1px solid #f3f2f6; color: #1f1a2e; }
+.bd-table tr:last-child td { border-bottom: 0; }
+.bd-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-table .muted { color: #a19eae; }
+.bd-bar { height: 6px; border-radius: 99px; background: #f1edf9; overflow: hidden; margin-top: 6px; }
+.bd-bar i { display: block; height: 100%; background: #452f78; border-radius: 99px; }
+.bd-notice { padding: 12px 0; border-bottom: 1px solid #f0eef4; }
+.bd-notice:last-child { border-bottom: 0; }
+.bd-notice a { color: #1f1a2e; font-weight: 600; font-size: 13px; text-decoration: none; }
+.bd-notice a:hover { color: #452f78; }
+.bd-notice p { margin: 4px 0 0; color: #6b6878; font-size: 12px; line-height: 1.5; }
+.bd-notice small { display: block; margin-top: 4px; color: #a19eae; font-size: 11px; }
+.bd-mini { font-size: 12px; font-weight: 600; color: #452f78; background: none; border: 0; cursor: pointer; padding: 0; }
+.bd-mini:hover { text-decoration: underline; }
+.bd-pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.bd-pill.red { background: #fdecea; color: #b42318; }
+.bd-pill.orange { background: #fdf1e3; color: #b25e09; }
+@media (max-width: 1200px) { .bd-ops > * { grid-column: span 6 !important; } }
+@media (max-width: 800px) { .bd-ops > * { grid-column: span 12 !important; } }
 /* tabs */
 .bd-tabs { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; background: #fff;
 	border: 1px solid #e6e4ec; border-radius: 12px; }
@@ -273,7 +302,6 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 					<div class="bd-head-actions">
 						${actions.length ? `<span class="bd-create-wrap" style="position:relative"><button type="button" class="bd-btn bd-create" aria-haspopup="true" aria-expanded="false">${icon("plus")}${esc(__("Create"))}</button>
 							<div class="bd-menu" role="menu"></div></span>` : ""}
-						${has_dashboard ? `<button type="button" class="bd-btn primary bd-open-dash">${icon("layout-dashboard")}${esc(__("Management Dashboard"))}</button>` : ""}
 					</div>
 				</div>
 				<div class="bd-hero-emblem" role="img" aria-label="Big Daddy"></div>
@@ -295,6 +323,14 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 					<div class="bd-card bd-panel bd-recent"><div class="bd-panel-title">${esc(__("Recent activity"))}</div></div>
 				</div>
 			</div>
+			<div class="bd-section-label">${esc(__("Operations"))}</div>
+			<div class="bd-ops">
+				<div class="bd-card bd-panel bd-op-outlets" style="grid-column: span 8"></div>
+				<div class="bd-card bd-panel bd-op-notices" style="grid-column: span 4"></div>
+				<div class="bd-card bd-panel bd-op-items" style="grid-column: span 4"></div>
+				<div class="bd-card bd-panel bd-op-stock" style="grid-column: span 4"></div>
+				<div class="bd-card bd-panel bd-op-shifts" style="grid-column: span 4"></div>
+			</div>
 			<div class="bd-section-label">${esc(__("Insights"))}</div>
 			<div class="bd-grid12 bd-overview-charts"><div class="bd-skel" style="grid-column: span 12"></div></div>
 			</div>
@@ -302,8 +338,6 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 		container.insertBefore(home, container.querySelector(".icons-container"));
 		build_appnav(container);
 
-		const dash = home.querySelector(".bd-open-dash");
-		if (dash) dash.addEventListener("click", () => frappe.set_route("management-dashboard"));
 		const create = home.querySelector(".bd-create");
 		if (create) {
 			const menu = home.querySelector(".bd-menu");
@@ -331,9 +365,93 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			render_recent(home, d.recent || []);
 		}).catch(() => { home.querySelector(".bd-kpis").innerHTML = ""; });
 
+		load_operations(home, "today");
 		load_charts(home.querySelector(".bd-overview-charts"), "overview");
 		frappe.call({ method: "bigdaddy_hospitality.api.home_tabs", type: "GET" }).then((r) => {
 			render_tabs(home, (r && r.message) || []);
+		});
+	}
+
+	function panel_head(title, extra) {
+		return `<div class="bd-panel-head"><div class="bd-panel-title">${esc(title)}</div>${extra || ""}</div>`;
+	}
+	const empty = (msg) => `<div class="bd-empty">${esc(msg)}</div>`;
+
+	function load_operations(home, period) {
+		frappe.call({ method: "bigdaddy_hospitality.api.home_operations", args: { period }, type: "GET" }).then((r) => {
+			const d = (r && r.message) || {};
+			const cur = frappe.boot.sysdefaults.currency || "INR";
+			const panels = {
+				outlets: home.querySelector(".bd-op-outlets"), notices: home.querySelector(".bd-op-notices"),
+				items: home.querySelector(".bd-op-items"), stock: home.querySelector(".bd-op-stock"),
+				shifts: home.querySelector(".bd-op-shifts"),
+			};
+
+			// outlet performance
+			if (d.outlets === null) panels.outlets.remove();
+			else {
+				const max = Math.max(1, ...d.outlets.map((o) => o.sales));
+				const seg = `<div class="bd-seg" role="group" aria-label="${esc(__("Period"))}">
+					<button type="button" data-p="today" class="${d.period === "today" ? "on" : ""}">${esc(__("Today"))}</button>
+					<button type="button" data-p="month" class="${d.period === "month" ? "on" : ""}">${esc(__("This month"))}</button></div>`;
+				panels.outlets.innerHTML = panel_head(__("Outlet performance"), seg) + (d.outlets.length ? `
+					<table class="bd-table"><thead><tr><th>${esc(__("Outlet"))}</th><th class="num">${esc(__("Bills"))}</th>
+						<th class="num">${esc(__("Sales"))}</th><th class="num">${esc(__("Avg bill"))}</th></tr></thead><tbody>
+					${d.outlets.map((o) => `<tr><td>${esc(o.outlet)}<div class="bd-bar"><i style="width:${(o.sales / max) * 100}%"></i></div></td>
+						<td class="num ${o.bills ? "" : "muted"}">${esc(format_number(o.bills, null, 0))}</td>
+						<td class="num ${o.sales ? "" : "muted"}">${esc(money(o.sales, cur))}</td>
+						<td class="num ${o.avg ? "" : "muted"}">${esc(money(o.avg, cur))}</td></tr>`).join("")}
+					</tbody></table>` : empty(__("No outlets set up yet.")));
+				panels.outlets.querySelectorAll(".bd-seg button").forEach((b) =>
+					b.addEventListener("click", () => load_operations(home, b.dataset.p)));
+			}
+			if (period !== "today" && d.period) return; // the toggle only refreshes the outlet table
+
+			// notice board
+			if (d.notices === null) panels.notices.remove();
+			else {
+				const post = d.can_post_notice ? `<button type="button" class="bd-mini bd-post">+ ${esc(__("Post notice"))}</button>` : "";
+				panels.notices.innerHTML = panel_head(__("Notice board"), post) + (d.notices.length
+					? d.notices.map((n) => `<div class="bd-notice"><a href="/desk/note/${encodeURIComponent(n.name)}">${esc(n.title)}</a>
+						${n.text ? `<p>${esc(n.text)}</p>` : ""}<small>${esc(n.by)} &middot; ${esc(frappe.datetime.prettyDate(n.modified))}</small></div>`).join("")
+					: empty(__("No notices yet. Post one for all staff to see.")));
+				const pb = panels.notices.querySelector(".bd-post");
+				if (pb) pb.addEventListener("click", () => frappe.new_doc("Note", { public: 1, notify_on_login: 1 }));
+			}
+
+			// top items
+			if (d.top_items === null) panels.items.remove();
+			else {
+				panels.items.innerHTML = panel_head(__("Top selling items"), `<span class="bd-panel-sub">${esc(__("This month"))}</span>`) + (d.top_items.length
+					? `<table class="bd-table"><tbody>${d.top_items.map((i) => `<tr><td>${esc(i.item)}</td>
+						<td class="num muted">${esc(format_number(i.qty, null, 0))} ${esc(__("qty"))}</td>
+						<td class="num">${esc(money(i.amount, cur))}</td></tr>`).join("")}</tbody></table>`
+					: empty(__("No sales this month yet.")));
+			}
+
+			// low stock
+			if (d.low_stock === null) panels.stock.remove();
+			else {
+				panels.stock.innerHTML = panel_head(__("Low stock alerts"), `<a class="bd-mini" href="/desk/query-report/Stock%20Balance">${esc(__("Stock balance"))}</a>`) + (d.low_stock.length
+					? `<table class="bd-table"><tbody>${d.low_stock.map((l) => `<tr><td>${esc(l.item)}<div class="bd-panel-sub">${esc(l.warehouse)}</div></td>
+						<td class="num">${l.qty <= 0 ? `<span class="bd-pill red">${esc(__("Out of stock"))}</span>`
+							: `<span class="bd-pill orange">${esc(format_number(l.qty, null, 0))} / ${esc(format_number(l.level, null, 0))}</span>`}</td></tr>`).join("")}</tbody></table>`
+					: `<div class="bd-empty"><b>${esc(__("Stock is healthy"))}</b>${esc(__("Nothing at or below reorder level."))}</div>`);
+			}
+
+			// staff on shift
+			if (d.shifts === null) panels.shifts.remove();
+			else {
+				panels.shifts.innerHTML = panel_head(__("Staff on shift"), `<span class="bd-panel-sub">${esc(__("Open POS shifts"))}</span>`) + (d.shifts.length
+					? `<ul class="bd-rows">${d.shifts.map((s) => `<li><a href="/desk/pos-opening-entry/${encodeURIComponent(s.name)}">
+						<span class="bd-row-main"><div class="bd-row-title">${esc(s.user)}</div><div class="bd-row-sub">${esc(s.counter)}</div></span>
+						<span class="bd-panel-sub">${esc(__("since"))} ${esc(frappe.datetime.prettyDate(s.since))}</span></a></li>`).join("")}</ul>`
+					: empty(__("No POS shift is open right now.")));
+			}
+
+			// keep the row tidy: if a panel was removed, let the remaining ones share the width
+			const ops = home.querySelector(".bd-ops");
+			if (ops && !ops.children.length) { ops.previousElementSibling.remove(); ops.remove(); }
 		});
 	}
 

@@ -321,3 +321,73 @@ def home_tab(tab: str) -> dict:
 			"colors": options.get("colors"), "currency": doc.currency, "timeseries": doc.timeseries,
 			"time_interval": doc.time_interval, "data": data or {}})
 	return {"cards": cards, "charts": charts}
+
+
+@frappe.whitelist()
+def home_operations(period: str = "today") -> dict:
+	"""Operations panels for the home Overview, all evaluated with the signed-in user's permissions.
+
+	outlets   : every active outlet with bills, sales and average bill for today / this month
+	top_items : best-selling items this month (qty and amount)
+	low_stock : stock at or below the item's reorder level in that warehouse, or out of stock
+	shifts    : open POS shifts (who, which counter, since when)
+	notices   : latest public Notes (management notice board)"""
+	from frappe.utils import get_first_day, getdate, strip_html, today
+
+	t = getdate(today())
+	start = t if period == "today" else get_first_day(t)
+	month_start = get_first_day(t)
+	out = {"period": "today" if period == "today" else "month", "outlets": None, "top_items": None,
+		"low_stock": None, "shifts": None, "notices": None, "can_post_notice": frappe.has_permission("Note", "create")}
+
+	if frappe.has_permission("Sales Invoice", "read"):
+		rows = frappe.get_list("Sales Invoice",
+			filters={"docstatus": 1, "posting_date": ["between", [start, t]], "bd_outlet": ["is", "set"]},
+			fields=["bd_outlet", {"COUNT": "name", "as": "bills"}, {"SUM": "base_grand_total", "as": "sales"}],
+			group_by="bd_outlet")
+		by_outlet = {r.bd_outlet: r for r in rows}
+		names = frappe.get_all("Outlet", filters={"is_active": 1}, pluck="name", order_by="name asc")
+		outlets = []
+		for name in sorted(set(names) | set(by_outlet)):
+			r = by_outlet.get(name)
+			bills, sales = (int(r.bills), flt(r.sales)) if r else (0, 0.0)
+			outlets.append({"outlet": name, "bills": bills, "sales": sales, "avg": sales / bills if bills else 0.0})
+		outlets.sort(key=lambda x: (-x["sales"], x["outlet"]))
+		out["outlets"] = outlets
+
+		out["top_items"] = [
+			{"item": r.item_name or r.item_code, "code": r.item_code, "qty": flt(r.qty), "amount": flt(r.amount)}
+			for r in frappe.get_list("Sales Invoice Item", parent_doctype="Sales Invoice",
+				filters=[["Sales Invoice", "docstatus", "=", 1], ["Sales Invoice", "posting_date", ">=", month_start]],
+				fields=["item_code", "item_name", {"SUM": "qty", "as": "qty"}, {"SUM": "base_net_amount", "as": "amount"}],
+				group_by="item_code", order_by="amount desc", limit=6)
+		]
+
+	if frappe.has_permission("Bin", "read") and frappe.has_permission("Item", "read"):
+		reorder = frappe.db.sql("""
+			select b.item_code, i.item_name, b.warehouse, b.actual_qty, r.warehouse_reorder_level as level
+			from `tabBin` b
+			join `tabItem` i on i.name = b.item_code and i.disabled = 0 and i.is_stock_item = 1
+			left join `tabItem Reorder` r on r.parent = b.item_code and r.parenttype = 'Item' and r.warehouse = b.warehouse
+			where (r.warehouse_reorder_level > 0 and b.actual_qty <= r.warehouse_reorder_level) or b.actual_qty <= 0
+			order by (b.actual_qty <= 0) desc, b.actual_qty asc limit 8""", as_dict=True)
+		permitted = set(frappe.get_list("Bin", filters={"item_code": ["in", [r.item_code for r in reorder] or [""]]},
+			pluck="name", limit=100)) if reorder else set()
+		bins = {(b.item_code, b.warehouse) for b in frappe.get_list("Bin", fields=["item_code", "warehouse"],
+			filters={"name": ["in", list(permitted) or [""]]})}
+		out["low_stock"] = [{"item": r.item_name or r.item_code, "code": r.item_code, "warehouse": r.warehouse,
+			"qty": flt(r.actual_qty), "level": flt(r.level) if r.level else None}
+			for r in reorder if (r.item_code, r.warehouse) in bins]
+
+	if frappe.has_permission("POS Opening Entry", "read"):
+		out["shifts"] = [{"user": frappe.utils.get_fullname(r.user), "counter": r.pos_profile, "since": str(r.period_start_date),
+			"name": r.name} for r in frappe.get_list("POS Opening Entry",
+				filters={"docstatus": 1, "status": "Open"}, fields=["name", "user", "pos_profile", "period_start_date"],
+				order_by="period_start_date desc", limit=8)]
+
+	if frappe.has_permission("Note", "read"):
+		notes = frappe.get_list("Note", filters={"public": 1}, fields=["name", "title", "content", "modified", "owner"],
+			order_by="modified desc", limit=4)
+		out["notices"] = [{"name": n.name, "title": n.title, "text": (strip_html(n.content or "") or "")[:180],
+			"by": frappe.utils.get_fullname(n.owner), "modified": str(n.modified)} for n in notes]
+	return out
