@@ -116,15 +116,32 @@ HOME_FIGURES = [
 ]
 
 
+# label, doctype, filters, list route; shown when the user can read the doctype and the count is > 0
+ATTENTION = [
+	("Requisitions awaiting approval", "Material Request", {"workflow_state": "Pending Approval"},
+		"/desk/material-request?workflow_state=Pending%20Approval"),
+	("Indents waiting to be issued", "Material Request", {"docstatus": 1, "material_request_type": ["in",
+		["Material Transfer", "Material Issue"]], "status": ["in", ["Pending", "Partially Ordered"]]},
+		"/desk/material-request?docstatus=1"),
+	("Purchase orders to receive", "Purchase Order", {"docstatus": 1, "status": ["in",
+		["To Receive and Bill", "To Receive"]]}, "/desk/purchase-order?status=To%20Receive%20and%20Bill"),
+	("Draft sales invoices", "Sales Invoice", {"docstatus": 0}, "/desk/sales-invoice?docstatus=0"),
+	("Draft purchase orders", "Purchase Order", {"docstatus": 0}, "/desk/purchase-order?docstatus=0"),
+	("Open POS shifts", "POS Opening Entry", {"docstatus": 1, "status": "Open"}, "/desk/pos-opening-entry?status=Open"),
+]
+
+
 @frappe.whitelist()
-def home_summary() -> list[dict]:
-	"""Live figures for the home screen, only those the signed-in user may read.
+def home_summary() -> dict:
+	"""Everything the home screen shows, evaluated now with the signed-in user's permissions.
 
-	Each figure is one of the dashboard Number Cards, evaluated now with the user's own
-	permissions, so nothing here is stored or hard-coded."""
+	figures: dashboard Number Cards the user may read; trend: submitted sales per day for the last
+	7 days (if the user may read Sales Invoice); attention: open items needing action, plus the
+	user's own open tasks. Nothing is stored or hard-coded."""
 	from frappe.desk.doctype.number_card.number_card import get_result
+	from frappe.utils import add_days, getdate, today
 
-	out = []
+	figures = []
 	for label, card, route in HOME_FIGURES:
 		if not frappe.db.exists("Number Card", card):
 			continue
@@ -136,6 +153,31 @@ def home_summary() -> list[dict]:
 		except frappe.PermissionError:
 			frappe.clear_last_message()
 			continue
-		out.append({"label": label, "value": value, "currency": doc.currency if doc.function in ("Sum", "Average")
+		figures.append({"label": label, "value": value, "currency": doc.currency if doc.function in ("Sum", "Average")
 			else None, "route": route, "color": doc.color})
-	return out
+
+	trend = None
+	if frappe.has_permission("Sales Invoice", "read"):
+		start = add_days(today(), -6)
+		rows = frappe.get_list("Sales Invoice", filters={"docstatus": 1, "posting_date": [">=", start]},
+			fields=["posting_date", {"SUM": "base_grand_total", "as": "total"}], group_by="posting_date")
+		by_day = {getdate(r.posting_date): flt(r.total) for r in rows}
+		days = [getdate(add_days(start, i)) for i in range(7)]
+		trend = {"labels": [d.strftime("%a %d") for d in days], "values": [by_day.get(d, 0) for d in days],
+			"currency": frappe.db.get_default("currency") or "INR"}
+
+	attention = []
+	for label, doctype, filters, route in ATTENTION:
+		if not frappe.has_permission(doctype, "read"):
+			continue
+		if "workflow_state" in filters and not frappe.get_meta(doctype).has_field("workflow_state"):
+			continue
+		count = frappe.db.count(doctype, filters) if frappe.session.user == "Administrator" else len(
+			frappe.get_list(doctype, filters=filters, pluck="name", limit=1000))
+		if count:
+			attention.append({"label": label, "count": count, "route": route})
+	tasks = frappe.db.count("ToDo", {"allocated_to": frappe.session.user, "status": "Open"})
+	if tasks:
+		attention.append({"label": "My open tasks", "count": tasks, "route": "/desk/todo?status=Open"})
+
+	return {"figures": figures, "trend": trend, "attention": attention}
