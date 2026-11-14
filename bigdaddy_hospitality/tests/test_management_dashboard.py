@@ -1,0 +1,49 @@
+import frappe
+from frappe.desk.doctype.dashboard_chart.dashboard_chart import get as get_chart
+from frappe.desk.doctype.number_card.number_card import get_result
+from frappe.tests import IntegrationTestCase
+
+from bigdaddy_hospitality.setup.dashboard import WORKSPACE, setup_management_dashboard
+
+
+class TestManagementDashboard(IntegrationTestCase):
+	def test_every_widget_is_live_and_computes(self):
+		out = setup_management_dashboard()
+		ws = frappe.get_doc("Workspace", WORKSPACE)
+		self.assertEqual({r.role for r in ws.roles}, {"System Manager", "Analytics"})
+		self.assertTrue(len(out["number_cards"]) >= 11 and len(out["charts"]) >= 10)
+
+		for row in ws.number_cards:
+			card = frappe.get_doc("Number Card", row.number_card_name)
+			self.assertEqual(card.type, "Document Type")  # a query, not a stored figure
+			self.assertIsInstance(get_result(card.as_dict(), card.filters_json), (int, float))
+		for row in ws.charts:
+			get_chart(chart_name=row.chart_name, refresh=1)  # must not raise
+
+		# every widget referenced in the layout resolves to a table row by label
+		import json
+
+		labels = {r.label for r in ws.number_cards} | {r.label for r in ws.charts}
+		for block in json.loads(ws.content):
+			name = block["data"].get("number_card_name") or block["data"].get("chart_name")
+			if name:
+				self.assertIn(name, labels)
+
+	def test_sales_card_follows_new_data(self):
+		setup_management_dashboard()
+		card = frappe.get_doc("Number Card", "BD Sales This Month")
+		before = get_result(card.as_dict(), card.filters_json)
+		si = frappe.get_last_doc("Sales Invoice", {"docstatus": 1})
+		if not si:
+			self.skipTest("no submitted Sales Invoice on this site")
+		new = frappe.copy_doc(si)
+		new.posting_date = frappe.utils.today()
+		new.set_posting_time = 1
+		new.update_stock = 0
+		new.payments = []
+		new.is_pos = 0
+		new.insert()
+		new = frappe.get_doc("Sales Invoice", new.name)  # hooks touch it after insert
+		new.submit()
+		after = get_result(card.as_dict(), card.filters_json)
+		self.assertAlmostEqual(after - before, new.grand_total, places=2)

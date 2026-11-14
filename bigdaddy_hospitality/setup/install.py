@@ -106,6 +106,10 @@ def after_migrate():
 	create_roles()
 	make_custom_fields()
 	ensure_cashier_permissions()
+	if frappe.db.exists("Company", {}):
+		from bigdaddy_hospitality.setup.dashboard import setup_management_dashboard
+
+		setup_management_dashboard()  # creates only what is missing; UI edits are kept
 
 
 def create_roles():

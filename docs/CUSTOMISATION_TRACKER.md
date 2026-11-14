@@ -3,7 +3,7 @@
 _ERPNext 16.55.0 / Frappe 16.56.0. Updated 14 Nov 2026. "Tested" means a passing automated test or a recorded check (cited); nothing below is marked tested without one._
 
 **Evidence:**
-- **Tests:** `bigdaddy_hospitality/tests/test_operations_flow.py`. Six scenario tests, each run as the real role (requester, purchase manager, store manager, accountant, outlet captain). The full app suite passes **16/16** on the dev site.
+- **Tests:** `bigdaddy_hospitality/tests/test_operations_flow.py`. Six scenario tests, each run as the real role (requester, purchase manager, store manager, accountant, outlet captain). The full app suite passes **18/18** on the dev site.
 - **Browser checks:** made on the dev site:
   - an unsaved Material Request shows UOM, rate, line total, stockable flag and source-store stock on item select;
   - the Stock Entry indent picker fetches the pending lines.
@@ -43,6 +43,7 @@ _ERPNext 16.55.0 / Frappe 16.56.0. Updated 14 Nov 2026. "Tested" means a passing
 | Reporting | Pending requisitions | **Native** "Requested Items To Order and Receive" | Already Available | Tested (approved-unordered requisition listed) |
 | Reporting | PO vs received | **Native** "Purchase Order Analysis" | Already Available | Tested (PO listed with received / pending qty) |
 | Reporting | Warehouse-wise stock | **Native** "Stock Balance" (prepared report) | Already Available | Ran as a background prepared report |
+| Reporting | Management dashboard for Administrator / GM (sales, outlets, payment modes, purchasing, stores, indents, guest passes, VAT, receivables/payables) | **Native** Number Cards (12) + Dashboard Charts (11) + Workspace "Management Dashboard", created as DB records by `setup/dashboard.py` (create-if-missing, UI edits kept); every widget is a live query; visible to System Manager / Analytics roles only | Implemented | Tested (2 tests: every widget computes, a new invoice moves "Sales This Month"; browser on UAT as GM: 12 cards + 11 charts; captain refused) |
 | Permissions | Requester / store / procurement / finance / POS roles | Role "BD Department Requester", "BD Cashier" (+ POS shift rights), role profiles | Implemented | Tested (all roles in scenario tests; 20/20 logins on customer site) |
 
 ## Needs a decision or setup outside this app
