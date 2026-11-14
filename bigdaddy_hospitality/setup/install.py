@@ -110,6 +110,9 @@ def after_migrate():
 		from bigdaddy_hospitality.setup.dashboard import setup_management_dashboard
 
 		setup_management_dashboard()  # creates only what is missing; UI edits are kept
+		from bigdaddy_hospitality.setup.dashboard import setup_home_profiles
+
+		setup_home_profiles()
 
 
 def create_roles():

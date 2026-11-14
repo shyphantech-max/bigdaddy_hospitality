@@ -1,0 +1,137 @@
+{
+ "doctype": "DocType",
+ "name": "BD Home Profile",
+ "module": "Big Daddy Hospitality",
+ "autoname": "field:profile_name",
+ "naming_rule": "By fieldname",
+ "engine": "InnoDB",
+ "creation": "2026-11-14 20:30:00.000000",
+ "modified": "2026-11-14 20:30:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "track_changes": 1,
+ "title_field": "title",
+ "description": "What a group of staff sees on the Big Daddy home screen. The first enabled profile (lowest priority) whose roles match the user is used.",
+ "field_order": [
+  "profile_name",
+  "title",
+  "enabled",
+  "column_break_a",
+  "priority",
+  "match_all_roles",
+  "default_profile",
+  "outlet_scoped",
+  "section_roles",
+  "roles",
+  "section_items",
+  "items",
+  "help"
+ ],
+ "fields": [
+  {
+   "fieldname": "profile_name",
+   "fieldtype": "Data",
+   "label": "Profile",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Shown as",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Shown next to the date on the home screen, e.g. Finance"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "label": "Priority",
+   "default": "10",
+   "in_list_view": 1,
+   "description": "Checked from the lowest number up; the first profile whose roles match is used"
+  },
+  {
+   "fieldname": "match_all_roles",
+   "fieldtype": "Check",
+   "label": "User must have all the roles",
+   "description": "Off: any one of the roles is enough"
+  },
+  {
+   "fieldname": "default_profile",
+   "fieldtype": "Check",
+   "label": "Use when no other profile matches"
+  },
+  {
+   "fieldname": "outlet_scoped",
+   "fieldtype": "Check",
+   "label": "Only the user's own outlet",
+   "description": "Sales, bills and redemptions are limited to the outlets on the user's POS profile; indents and approvals to their own requests"
+  },
+  {
+   "fieldname": "section_roles",
+   "fieldtype": "Section Break",
+   "label": "Applies to roles"
+  },
+  {
+   "fieldname": "roles",
+   "fieldtype": "Table",
+   "label": "Roles",
+   "options": "Has Role"
+  },
+  {
+   "fieldname": "section_items",
+   "fieldtype": "Section Break",
+   "label": "What this profile sees (in this order)"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "BD Home Profile Item"
+  },
+  {
+   "fieldname": "help",
+   "fieldtype": "HTML",
+   "label": "Available items",
+   "options": "<div class=\"bd-home-profile-help text-muted small\"></div>"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Analytics",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "priority",
+ "sort_order": "ASC",
+ "states": []
+}

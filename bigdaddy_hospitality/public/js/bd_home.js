@@ -195,41 +195,41 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 
 	// department modules: [label, url, doctype that must be readable, tag]
 	const MODULES = [
-		{ title: __("Sales & POS"), icon: "store", links: [
+		{ key: "Sales & POS", title: __("Sales & POS"), icon: "store", links: [
 			[__("Sales Invoices"), list_url("Sales Invoice"), "Sales Invoice"],
 			[__("Point of Sale"), "/desk/point-of-sale", "POS Profile"],
 			[__("Customers"), list_url("Customer"), "Customer"],
 			[__("Outlet Sales & Collection"), report_url("BD Outlet Sales and Collection"), "Sales Invoice", "report"],
 			[__("Night Audit"), report_url("BD Night Audit"), "Sales Invoice", "report"],
 		] },
-		{ title: __("Front Office"), icon: "ticket", links: [
+		{ key: "Front Office", title: __("Front Office"), icon: "ticket", links: [
 			[__("Guest Passes"), list_url("Guest Pass"), "Guest Pass"],
 			[__("Package Redemptions"), list_url("Package Redemption"), "Package Redemption"],
 			[__("Package Plans"), list_url("Package Plan"), "Package Plan"],
 			[__("Outlets"), list_url("Outlet"), "Outlet"],
 		] },
-		{ title: __("Purchasing"), icon: "shopping-cart", links: [
+		{ key: "Purchasing", title: __("Purchasing"), icon: "shopping-cart", links: [
 			[__("Purchase Requisitions"), list_url("Material Request", "material_request_type=Purchase"), "Material Request"],
 			[__("Purchase Orders"), list_url("Purchase Order"), "Purchase Order"],
 			[__("Goods Receipts (GRN)"), list_url("Purchase Receipt"), "Purchase Receipt"],
 			[__("Suppliers"), list_url("Supplier"), "Supplier"],
 			[__("GRN Register"), report_url("BD GRN Register"), "Purchase Receipt", "report"],
 		] },
-		{ title: __("Stores & Inventory"), icon: "warehouse", links: [
+		{ key: "Stores & Inventory", title: __("Stores & Inventory"), icon: "warehouse", links: [
 			[__("Material Indents"), list_url("Material Request", "material_request_type=Material%20Transfer"), "Material Request"],
 			[__("Issue Vouchers"), list_url("Stock Entry"), "Stock Entry"],
 			[__("Items"), list_url("Item"), "Item"],
 			[__("Stock Balance"), report_url("Stock Balance"), "Bin", "report"],
 			[__("Indent Register"), report_url("BD Indent Register"), "Material Request", "report"],
 		] },
-		{ title: __("Finance"), icon: "landmark", links: [
+		{ key: "Finance", title: __("Finance"), icon: "landmark", links: [
 			[__("Payment Entries"), list_url("Payment Entry"), "Payment Entry"],
 			[__("Journal Entries"), list_url("Journal Entry"), "Journal Entry"],
 			[__("Accounts Receivable"), report_url("Accounts Receivable"), "Sales Invoice", "report"],
 			[__("Accounts Payable"), report_url("Accounts Payable"), "Purchase Invoice", "report"],
 			[__("General Ledger"), report_url("General Ledger"), "GL Entry", "report"],
 		] },
-		{ title: __("Administration"), icon: "shield-check", links: [
+		{ key: "Administration", title: __("Administration"), icon: "shield-check", links: [
 			[__("Users"), list_url("User"), "User"],
 			[__("Role Profiles"), list_url("Role Profile"), "Role Profile"],
 			[__("Employees"), list_url("Employee"), "Employee"],
@@ -239,21 +239,45 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 
 	function create_actions() {
 		const list = [];
-		if (can_create("Guest Pass")) list.push(["ticket", __("Guest Pass"), () => frappe.new_doc("Guest Pass")]);
-		if (can_create("Sales Invoice")) list.push(["receipt-text", __("Sales Invoice"), () => frappe.new_doc("Sales Invoice")]);
-		if (can_create("Material Request")) {
-			list.push(["clipboard-list", __("Purchase Requisition"),
-				() => frappe.new_doc("Material Request", { material_request_type: "Purchase" })]);
-			list.push(["clipboard-check", __("Material Indent"),
-				() => frappe.new_doc("Material Request", { material_request_type: "Material Transfer" })]);
-		}
-		if (can_create("Stock Entry")) list.push(["package", __("Issue Voucher"),
-			() => frappe.new_doc("Stock Entry", { stock_entry_type: "Material Transfer" })]);
-		if (can_create("Purchase Receipt")) list.push(["truck", __("Goods Receipt"), () => frappe.new_doc("Purchase Receipt")]);
-		if (can_create("Payment Entry")) list.push(["wallet", __("Payment Entry"), () => frappe.new_doc("Payment Entry")]);
-		if (can_create("Customer")) list.push(["users", __("Customer"), () => frappe.new_doc("Customer")]);
+		const add = (key, dt, ic, label, go) => { if (can_create(dt)) list.push([ic, label, go, key]); };
+		add("guest_pass", "Guest Pass", "ticket", __("Guest Pass"), () => frappe.new_doc("Guest Pass"));
+		add("sales_invoice", "Sales Invoice", "receipt-text", __("Sales Invoice"), () => frappe.new_doc("Sales Invoice"));
+		add("purchase_requisition", "Material Request", "clipboard-list", __("Purchase Requisition"),
+			() => frappe.new_doc("Material Request", { material_request_type: "Purchase" }));
+		add("material_indent", "Material Request", "clipboard-check", __("Material Indent"),
+			() => frappe.new_doc("Material Request", { material_request_type: "Material Transfer" }));
+		add("issue_voucher", "Stock Entry", "package", __("Issue Voucher"),
+			() => frappe.new_doc("Stock Entry", { stock_entry_type: "Material Transfer" }));
+		add("goods_receipt", "Purchase Receipt", "truck", __("Goods Receipt"), () => frappe.new_doc("Purchase Receipt"));
+		add("payment_entry", "Payment Entry", "wallet", __("Payment Entry"), () => frappe.new_doc("Payment Entry"));
+		add("customer", "Customer", "users", __("Customer"), () => frappe.new_doc("Customer"));
 		return list;
 	}
+
+	// ---------- layout: re-flow cards into full rows so removed items never leave gaps ----------
+	// weight: 3 = full row, 2 = two thirds, 1.5 = half, 1 = a third
+	function balance(grid) {
+		if (!grid) return;
+		const items = [...grid.children].filter((el) => !el.hidden);
+		let row = [], used = 0;
+		const rows = [];
+		for (const el of items) {
+			const w = +el.dataset.w || 1;
+			if (row.length && used + w > 3.001) { rows.push(row); row = []; used = 0; }
+			row.push(el); used += w;
+		}
+		if (row.length) rows.push(row);
+		for (const r of rows) {
+			const total = r.reduce((a, el) => a + (+el.dataset.w || 1), 0);
+			let left = 12;
+			r.forEach((el, i) => {
+				const span = i === r.length - 1 ? left : Math.max(3, Math.round((12 * (+el.dataset.w || 1)) / total));
+				left -= span;
+				el.style.gridColumn = `span ${span}`;
+			});
+		}
+	}
+	const col_weight = (col) => (col >= 12 ? 3 : col >= 8 ? 2 : col >= 6 ? 1.5 : 1);
 
 	function greeting() {
 		const h = new Date().getHours();
@@ -319,9 +343,9 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 				<div class="bd-col bd-left">
 					<div class="bd-card bd-panel bd-trend" hidden></div>
 					${modules.length ? `<div class="bd-modules">${modules.map((m) => `
-						<div class="bd-card bd-module">
+						<div class="bd-card bd-module" data-module="${esc(m.key)}">
 							<div class="bd-module-head"><span class="bd-ico">${icon(m.icon)}</span>${esc(m.title)}</div>
-							<ul>${m.links.map((l) => `<li><a href="${esc(l[1])}"><span>${esc(l[0])}</span>${l[3] ? `<span class="tag">${esc(__("Report"))}</span>` : ""}</a></li>`).join("")}</ul>
+							<ul>${m.links.map((l) => `<li data-link="${esc(l[4] || l[0])}"><a href="${esc(l[1])}"><span>${esc(l[0])}</span>${l[3] ? `<span class="tag">${esc(__("Report"))}</span>` : ""}</a></li>`).join("")}</ul>
 						</div>`).join("")}</div>` : ""}
 				</div>
 				<div class="bd-col bd-right">
@@ -331,11 +355,11 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			</div>
 			<div class="bd-section-label">${esc(__("Operations"))}</div>
 			<div class="bd-ops">
-				<div class="bd-card bd-panel bd-op-outlets" style="grid-column: span 8"></div>
-				<div class="bd-card bd-panel bd-op-notices" style="grid-column: span 4"></div>
-				<div class="bd-card bd-panel bd-op-items" style="grid-column: span 4"></div>
-				<div class="bd-card bd-panel bd-op-stock" style="grid-column: span 4"></div>
-				<div class="bd-card bd-panel bd-op-shifts" style="grid-column: span 4"></div>
+				<div class="bd-card bd-panel bd-op-outlets" data-w="2"></div>
+				<div class="bd-card bd-panel bd-op-notices" data-w="1"></div>
+				<div class="bd-card bd-panel bd-op-items" data-w="1"></div>
+				<div class="bd-card bd-panel bd-op-stock" data-w="1"></div>
+				<div class="bd-card bd-panel bd-op-shifts" data-w="1"></div>
 			</div>
 			<div class="bd-section-label">${esc(__("Insights"))}</div>
 			<div class="bd-grid12 bd-overview-charts"><div class="bd-skel" style="grid-column: span 12"></div></div>
@@ -347,9 +371,10 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 		const create = home.querySelector(".bd-create");
 		if (create) {
 			const menu = home.querySelector(".bd-menu");
-			for (const [ic, label, go] of actions) {
+			for (const [ic, label, go, key] of actions) {
 				const b = document.createElement("button");
 				b.type = "button";
+				b.dataset.key = key;
 				b.setAttribute("role", "menuitem");
 				b.innerHTML = `${icon(ic)}${esc(label)}`;
 				b.addEventListener("click", () => { menu.classList.remove("open"); go(); });
@@ -365,10 +390,14 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 
 		frappe.call({ method: "bigdaddy_hospitality.api.home_summary", type: "GET" }).then((r) => {
 			const d = (r && r.message) || {};
+			apply_profile(home, d);
 			render_kpis(home, d.kpis || []);
 			render_trend(home, d.trend);
-			render_attention(home, d.attention || []);
-			render_recent(home, d.recent || []);
+			if (d.show_attention === false) home.querySelector(".bd-attention").remove();
+			else render_attention(home, d.attention || []);
+			if (d.show_recent === false) home.querySelector(".bd-recent").remove();
+			else render_recent(home, d.recent || []);
+			fit_body(home);
 		}).catch(() => { home.querySelector(".bd-kpis").innerHTML = ""; });
 
 		load_operations(home, "today");
@@ -500,6 +529,7 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			// keep the row tidy: if a panel was removed, let the remaining ones share the width
 			const ops = home.querySelector(".bd-ops");
 			if (ops && !ops.children.length) { ops.previousElementSibling.remove(); ops.remove(); }
+			else balance(ops);
 		});
 	}
 
@@ -552,6 +582,7 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 					<div class="bd-kpi-label">${esc(__(c.label))}</div>
 					<div class="bd-kpi-value" style="color:${esc(c.color || "#1f1a2e")}">${esc(c.currency ? money(c.value, c.currency) : format_number(c.value, null, 0))}</div></div>`).join("");
 				if (!(d.cards || []).length) cards_el.remove();
+				else cards_el.style.gridTemplateColumns = `repeat(${Math.min(4, d.cards.length)}, minmax(0, 1fr))`;
 				cards_el.querySelectorAll("[data-card]").forEach((el) => {
 					const go = () => drill_card(el.dataset.card);
 					el.addEventListener("click", go);
@@ -560,11 +591,18 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			}
 			const charts = d.charts || [];
 			if (!charts.length) {
-				grid.innerHTML = `<div class="bd-card bd-panel bd-empty" style="grid-column: span 12">${esc(__("No charts available for your role."))}</div>`;
+				if (grid.classList.contains("bd-overview-charts")) {
+					const label = grid.previousElementSibling;
+					if (label && label.classList.contains("bd-section-label")) label.remove();
+					grid.remove();
+				} else {
+					grid.innerHTML = `<div class="bd-card bd-panel bd-empty" style="grid-column: span 12">${esc(__("No charts available for your role."))}</div>`;
+				}
 				return;
 			}
-			grid.innerHTML = charts.map((c, i) => `<div class="bd-card bd-chart-card" style="grid-column: span ${Math.min(12, Math.max(3, c.col || 6))}">
+			grid.innerHTML = charts.map((c, i) => `<div class="bd-card bd-chart-card" data-w="${col_weight(c.col || 6)}">
 				<div class="bd-panel-title">${esc(__(c.title))}</div><div class="bd-chart" data-i="${i}"></div></div>`).join("");
+			balance(grid);
 			charts.forEach((c, i) => {
 				const el = grid.querySelector(`.bd-chart[data-i="${i}"]`);
 				draw_chart(el, c);
@@ -624,9 +662,45 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 		return `<div class="bd-kpi-delta">${text}</div>`;
 	}
 
+	function apply_profile(home, d) {
+		if (d.profile_title) {
+			const eb = home.querySelector(".bd-hero-eyebrow");
+			eb.textContent = `${eb.textContent} \u00b7 ${__(d.profile_title)}`;
+		}
+		if (Array.isArray(d.links)) {
+			home.querySelectorAll(".bd-module li[data-link]").forEach((li) => { if (!d.links.includes(li.dataset.link)) li.remove(); });
+			home.querySelectorAll(".bd-module").forEach((m) => { if (!m.querySelector("li")) m.remove(); });
+		}
+		if (Array.isArray(d.modules)) {
+			home.querySelectorAll(".bd-module").forEach((m) => { if (!d.modules.includes(m.dataset.module)) m.remove(); });
+			const grid = home.querySelector(".bd-modules");
+			if (grid) {
+				const n = grid.children.length;
+				if (!n) grid.remove();
+				else grid.style.gridTemplateColumns = `repeat(${Math.min(3, n)}, minmax(0, 1fr))`;
+			}
+		}
+		if (Array.isArray(d.create)) {
+			home.querySelectorAll(".bd-menu [data-key]").forEach((b) => { if (!d.create.includes(b.dataset.key)) b.remove(); });
+			const menu = home.querySelector(".bd-menu");
+			if (menu && !menu.children.length) home.querySelector(".bd-create-wrap").remove();
+		}
+	}
+
+	// two columns only when both have content; otherwise the remaining column takes the full width
+	function fit_body(home) {
+		const body = home.querySelector(".bd-body");
+		const left = home.querySelector(".bd-left"), right = home.querySelector(".bd-right");
+		const has = (col) => [...col.children].some((c) => !c.hidden);
+		if (!has(right)) { right.remove(); body.style.gridTemplateColumns = "1fr"; }
+		if (!has(left)) { left.remove(); body.style.gridTemplateColumns = "1fr"; }
+		if (!body.children.length) body.remove();
+	}
+
 	function render_kpis(home, kpis) {
 		const grid = home.querySelector(".bd-kpis");
 		if (!kpis.length) { grid.remove(); return; }
+		grid.style.gridTemplateColumns = `repeat(${Math.min(6, kpis.length)}, minmax(0, 1fr))`;
 		grid.innerHTML = kpis.map((k) => `
 			<a class="bd-card bd-kpi" href="${esc(k.route)}">
 				<div class="bd-kpi-top"><span class="bd-ico">${icon(k.icon)}</span><span class="bd-kpi-label">${esc(__(k.label))}</span></div>
@@ -641,25 +715,29 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 		const total = trend.values.reduce((a, b) => a + (b || 0), 0);
 		panel.hidden = false;
 		panel.innerHTML = `
-			<div class="bd-panel-head"><div><div class="bd-panel-title">${esc(__("Sales trend"))}</div>
-				<div class="bd-panel-sub">${esc(__("Submitted invoices, all outlets, last 14 days"))}</div></div>
-				<div class="bd-panel-total">${esc(money(total, trend.currency))}</div></div>
+			<div class="bd-panel-head"><div><div class="bd-panel-title">${esc(__(trend.title || "Sales trend"))}</div>
+				<div class="bd-panel-sub">${esc(__(trend.sub || ""))}</div></div>
+				<div class="bd-panel-total">${esc(trend.currency ? money(total, trend.currency) : format_number(total, null, 0))}</div></div>
 			<div class="bd-chart"></div>`;
 		if (frappe.Chart) {
 			panel.classList.add("bd-click");
 			panel.addEventListener("click", (e) => {
 				const i = point_index(e.target);
-				const opts = { docstatus: 1 };
-				if (i !== null && trend.dates && trend.dates[i]) opts.posting_date = trend.dates[i];
-				else opts.posting_date = [["between", [trend.dates[0], trend.dates[trend.dates.length - 1]]]];
-				open_list("Sales Invoice", opts);
+				const field = trend.date_field || "posting_date";
+				const opts = {};
+				if (trend.doctype !== "Activity Log") opts.docstatus = 1;
+				for (const [k, v] of Object.entries(trend.scope || {})) opts[k] = Array.isArray(v) ? [v] : v;
+				const day = i !== null && trend.dates && trend.dates[i];
+				opts[field] = day ? [["between", [day, day]]]
+					: [["between", [trend.dates[0], trend.dates[trend.dates.length - 1]]]];
+				open_list(trend.doctype || "Sales Invoice", opts);
 			});
 			new frappe.Chart(panel.querySelector(".bd-chart"), {
 				type: "bar", height: 240, colors: ["#452f78"],
 				data: { labels: trend.labels, datasets: [{ name: __("Sales"), values: trend.values }] },
 				barOptions: { spaceRatio: 0.5 },
 				axisOptions: { xIsSeries: true, shortenYAxisNumbers: 1 },
-				tooltipOptions: { formatTooltipY: (v) => money(v, trend.currency) },
+				tooltipOptions: { formatTooltipY: (v) => (trend.currency ? money(v, trend.currency) : format_number(v, null, 0)) },
 			});
 		}
 	}

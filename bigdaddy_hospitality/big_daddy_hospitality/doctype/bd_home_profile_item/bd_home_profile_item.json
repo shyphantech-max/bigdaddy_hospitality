@@ -1,0 +1,50 @@
+{
+ "doctype": "DocType",
+ "name": "BD Home Profile Item",
+ "module": "Big Daddy Hospitality",
+ "istable": 1,
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "creation": "2026-11-14 20:30:00.000000",
+ "modified": "2026-11-14 20:30:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "field_order": [
+  "item_type",
+  "item",
+  "width"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_type",
+   "fieldtype": "Select",
+   "label": "Show",
+   "in_list_view": 1,
+   "reqd": 1,
+   "columns": 3,
+   "options": "KPI\nTrend\nOperations Panel\nInsight Chart\nTab\nModule\nModule Link\nCreate Action\nAttention\nRecent Activity"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Data",
+   "label": "Item",
+   "in_list_view": 1,
+   "reqd": 1,
+   "columns": 5,
+   "description": "For an Insight Chart, the Dashboard Chart name; otherwise one of the keys listed on the profile form"
+  },
+  {
+   "fieldname": "width",
+   "fieldtype": "Select",
+   "label": "Width (charts)",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "\n4\n6\n8\n12",
+   "description": "Out of 12 columns. Only used for Insight Charts"
+  }
+ ],
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

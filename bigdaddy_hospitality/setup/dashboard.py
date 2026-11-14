@@ -458,3 +458,40 @@ def apply_chart_palette():
 		frappe.db.set_value("Dashboard Chart", n, "custom_options", BRAND_COLORS)
 	frappe.db.commit()
 	return names
+
+
+def setup_home_profiles(force: bool = False) -> list[str]:
+	"""Create the BD Home Profiles (who sees what on the home screen) from the app's starting set.
+
+	Created only when missing, so changes made in the UI are kept; force=True rebuilds them."""
+	from bigdaddy_hospitality.api import DEFAULT_PROFILES, ITEM_KEYS
+
+	if not frappe.db.table_exists("BD Home Profile"):
+		return []
+	key_to_type = {v: k for k, v in ITEM_KEYS.items()}
+	names = []
+	for key, p in DEFAULT_PROFILES.items():
+		if frappe.db.exists("BD Home Profile", key) and not force:
+			names.append(key)
+			continue
+		items = []
+		for field in ("kpis", "trends", "panels", "tabs", "modules", "create", "attention", "recent"):
+			items += [{"item_type": key_to_type[field], "item": v} for v in p.get(field) or []]
+		items += [{"item_type": "Module Link", "item": v} for v in p.get("links") or []]
+		items += [{"item_type": "Insight Chart", "item": c, "width": str(w)} for c, w in p.get("charts") or []]
+		values = dict(profile_name=key, title=p["title"], enabled=1, priority=p["priority"],
+			match_all_roles=int(bool(p.get("match_all"))), default_profile=int(bool(p.get("default"))),
+			outlet_scoped=int(bool(p.get("outlet_scoped"))), roles=[{"role": r} for r in p["roles"]], items=items)
+		if frappe.db.exists("BD Home Profile", key):
+			doc = frappe.get_doc("BD Home Profile", key)
+			doc.set("roles", [])
+			doc.set("items", [])
+			doc.update(values)
+			doc.save(ignore_permissions=True)
+		else:
+			doc = frappe.get_doc({"doctype": "BD Home Profile", **values})
+			doc.insert(ignore_permissions=True)
+		names.append(doc.name)
+	frappe.cache.delete_value("bd_home_profiles")
+	frappe.db.commit()
+	return names

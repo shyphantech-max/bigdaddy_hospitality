@@ -3,7 +3,7 @@
 _ERPNext 16.55.0 / Frappe 16.56.0. Updated 14 Nov 2026. "Tested" means a passing automated test or a recorded check (cited); nothing below is marked tested without one._
 
 **Evidence:**
-- **Tests:** `bigdaddy_hospitality/tests/test_operations_flow.py`. Six scenario tests, each run as the real role (requester, purchase manager, store manager, accountant, outlet captain). The full app suite passes **18/18** on the dev site.
+- **Tests:** `bigdaddy_hospitality/tests/test_operations_flow.py`. Six scenario tests, each run as the real role (requester, purchase manager, store manager, accountant, outlet captain). The full app suite passes **24/24** on the dev site.
 - **Browser checks:** made on the dev site:
   - an unsaved Material Request shows UOM, rate, line total, stockable flag and source-store stock on item select;
   - the Stock Entry indent picker fetches the pending lines.
@@ -44,6 +44,7 @@ _ERPNext 16.55.0 / Frappe 16.56.0. Updated 14 Nov 2026. "Tested" means a passing
 | Reporting | PO vs received | **Native** "Purchase Order Analysis" | Already Available | Tested (PO listed with received / pending qty) |
 | Reporting | Warehouse-wise stock | **Native** "Stock Balance" (prepared report) | Already Available | Ran as a background prepared report |
 | Reporting | Management dashboard for Administrator / GM in 5 department sections (Sales & Outlets, Finance, Purchasing, Stores & Indents, Front Office & Guest Passes) + report shortcuts | **Native** Number Cards (28) + Dashboard Charts (29) + Workspace "Management Dashboard", created as DB records by `setup/dashboard.py` (create-if-missing, UI edits kept); every widget is a live query; visible to System Manager / Analytics roles only | Implemented | Tested (2 tests: every widget computes, a new invoice moves "Sales This Month"; browser on UAT as GM: 28 cards + 29 charts, 6 sections; captain refused) |
+| Reporting | Role-based home screen (management, finance, audit, purchasing, stores, front office, outlet, IT): own figures, trend, insights, operations panels, tabs, modules/links, create actions; outlet staff limited to their own outlet | **Configurable** DocType "BD Home Profile" (roles, priority, outlet scope, ordered items, validated against the app's catalogue); seeded create-if-missing; all data live and permission-filtered | Implemented | Tested (24/24 app tests incl. profile matching, edit-takes-effect, invalid items rejected; all 20 staff logins evaluated on UAT with 0 errors; 10 logins checked in the browser for gaps and scope) |
 | Permissions | Requester / store / procurement / finance / POS roles | Role "BD Department Requester", "BD Cashier" (+ POS shift rights), role profiles | Implemented | Tested (all roles in scenario tests; 20/20 logins on customer site) |
 
 ## Needs a decision or setup outside this app
