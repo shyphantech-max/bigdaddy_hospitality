@@ -16,6 +16,10 @@ WORKSPACE = "Management Dashboard"
 # who sees the workspace: GM and Finance Head hold Analytics; IT/Administrator hold System Manager
 WORKSPACE_ROLES = ["System Manager", "Analytics"]
 
+# brand palette for pie / donut charts (Frappe's default is a single blue family)
+BRAND_COLORS = json.dumps({"colors": ["#452f78", "#d3ad3c", "#a24eea", "#2e86c1", "#1e8449", "#e67e22",
+	"#c0392b", "#7f8c8d", "#16a085", "#8e44ad"]})
+
 SUBMITTED = ["docstatus", "=", 1]
 INDENT_TYPES = ["material_request_type", "in", ["Material Transfer", "Material Issue"]]
 
@@ -139,6 +143,8 @@ def setup_management_dashboard(company: str | None = None, force: bool = False) 
 		if field and not _has_field(kw["document_type"], field):
 			continue  # e.g. a custom field not yet created on this site
 		values = dict(chart_name=name, is_public=1, is_standard=0, module=MODULE, **kw)
+		if kw.get("type") in ("Pie", "Donut", "Percentage"):
+			values["custom_options"] = BRAND_COLORS
 		if kw.get("value_based_on") or kw.get("aggregate_function_based_on"):
 			if kw["document_type"] != "Material Request":
 				values["currency"] = currency
@@ -227,3 +233,13 @@ def sync_sidebar():
 	path = frappe.get_app_path("bigdaddy_hospitality", "big_daddy_hospitality", "sidebar", "big_daddy",
 		"big_daddy.json")
 	import_file_by_path(path, force=True)
+
+
+def apply_chart_palette():
+	"""Give the existing pie/donut charts the brand palette without touching anything else."""
+	names = frappe.get_all("Dashboard Chart", filters={"module": MODULE, "type": ["in", ["Pie", "Donut", "Percentage"]],
+		"custom_options": ["in", ["", None]]}, pluck="name")
+	for n in names:
+		frappe.db.set_value("Dashboard Chart", n, "custom_options", BRAND_COLORS)
+	frappe.db.commit()
+	return names

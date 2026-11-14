@@ -109,3 +109,99 @@ input[type="checkbox"]:checked {
 	background: rgba(255, 207, 63, 0.2);
 	color: #6b5200;
 }
+
+/* =====================================================================
+ * Dashboards (workspace pages, e.g. Management Dashboard)
+ * Full width instead of Frappe's centred 900px column; white cards on a
+ * soft grey canvas; no coloured edge strips.
+ * ===================================================================== */
+#page-Workspaces .layout-main {
+	max-width: none !important;
+	width: 100% !important;
+	margin: 0 !important;
+}
+#page-Workspaces .layout-main-section {
+	padding: 8px 28px 40px !important;
+}
+#page-Workspaces .page-body,
+#page-Workspaces .page-wrapper,
+#page-Workspaces .page-content,
+#page-Workspaces .layout-main,
+#page-Workspaces .layout-main-section-wrapper,
+#page-Workspaces .layout-main-section {
+	background: #f6f5f9 !important;
+}
+#page-Workspaces .codex-editor__redactor {
+	padding-bottom: 24px !important;
+}
+
+/* section headings */
+#page-Workspaces .ce-header {
+	margin-top: 18px;
+	padding: 0 4px;
+}
+#page-Workspaces .ce-header .h4,
+#page-Workspaces .ce-header b {
+	color: #1f1a2e !important;
+	font-size: 16px !important;
+	font-weight: 600 !important;
+	letter-spacing: -0.005em;
+}
+
+/* every widget is a white card */
+#page-Workspaces .widget {
+	background: #fff !important;
+	border: 1px solid #e9e7f0 !important;
+	border-radius: 12px !important;
+	box-shadow: none !important;
+}
+/* no hover effect: cards stay flat */
+#page-Workspaces .widget:hover,
+#page-Workspaces .widget:focus-within {
+	border-color: #e9e7f0 !important;
+	box-shadow: none !important;
+	transform: none !important;
+}
+
+/* KPI tiles */
+#page-Workspaces .number-widget-box {
+	min-height: 104px;
+	padding: 18px 20px !important;
+}
+#page-Workspaces .number-widget-box .widget-title {
+	color: #6b6878 !important;
+	font-size: 12px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+#page-Workspaces .number-widget-box .number {
+	font-size: 26px !important;
+	font-weight: 700 !important;
+	letter-spacing: -0.01em;
+	line-height: 1.2;
+	margin-top: 6px;
+}
+
+/* chart cards */
+#page-Workspaces .dashboard-widget-box {
+	padding: 18px 20px 12px !important;
+}
+#page-Workspaces .dashboard-widget-box .widget-title {
+	color: #1f1a2e !important;
+	font-size: 14px !important;
+	font-weight: 600 !important;
+}
+#page-Workspaces .dashboard-widget-box .widget-subtitle {
+	color: #9a97a6 !important;
+	font-size: 11px !important;
+}
+
+/* report shortcuts */
+#page-Workspaces .shortcut-widget-box {
+	padding: 14px 18px !important;
+}
+#page-Workspaces .shortcut-widget-box .widget-title {
+	color: var(--bd-purple) !important;
+	font-weight: 600 !important;
+}
