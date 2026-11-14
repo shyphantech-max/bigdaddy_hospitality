@@ -1,5 +1,5 @@
 app_name = "bigdaddy_hospitality"
-app_title = "Big Daddy Hospitality"
+app_title = "Big Daddy"
 app_publisher = "Vikas Saroj"
 app_description = "Hospitality, F&B and guest-package extensions on ERPNext for Big Daddy Casino, Goa"
 app_email = "fazalmahfooz@gmail.com"
@@ -279,3 +279,41 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+# ---------------------------------------------------------------------------------------------
+# Big Daddy configuration
+# ---------------------------------------------------------------------------------------------
+
+required_apps = ["erpnext"]
+
+app_logo_url = "/assets/bigdaddy_hospitality/images/bd-emblem.png"
+app_home = "/desk/guest-pass"
+
+add_to_apps_screen = [
+	{
+		"name": app_name,
+		"logo": "/assets/bigdaddy_hospitality/images/bd-emblem.png",
+		"title": "Big Daddy",
+		"route": app_home,
+		"sequence_id": 0,
+	}
+]
+
+# Brand theme (desk) and branded login / web pages
+app_include_css = ["bigdaddy_theme.bundle.css"]
+web_include_css = ["bigdaddy_login.bundle.css"]
+
+website_context = {
+	"favicon": "/assets/bigdaddy_hospitality/images/bd-favicon.png",
+	"splash_image": "/assets/bigdaddy_hospitality/images/bd-emblem.png",
+}
+
+before_install = "bigdaddy_hospitality.setup.install.before_install"
+after_install = "bigdaddy_hospitality.setup.install.after_install"
+after_migrate = "bigdaddy_hospitality.setup.install.after_migrate"
+
+doctype_js = {}
+
+jinja = {"methods": ["bigdaddy_hospitality.utils.qr_data_uri"]}
+
+scheduler_events = {"daily": ["bigdaddy_hospitality.tasks.expire_guest_passes"]}

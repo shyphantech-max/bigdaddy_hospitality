@@ -1,0 +1,111 @@
+/*
+ * Big Daddy ERP theme for Frappe v16.
+ * Palette taken from bigdaddy.in (theme main.css) and the official logo:
+ *   night #110d1b · royal purple #452f78 · violet #a24eea · gold #ffcf3f · logo gold #d3ad3c
+ * Only design tokens and stable component classes are overridden, so upgrades stay safe.
+ */
+
+:root {
+	--bd-night: #110d1b;
+	--bd-purple: #452f78;
+	--bd-purple-hover: #3a2766;
+	--bd-violet: #a24eea;
+	--bd-gold: #ffcf3f;
+	--bd-gold-deep: #d3ad3c;
+}
+
+:root,
+[data-theme="light"] {
+	--primary: var(--bd-purple);
+	--primary-color: var(--bd-purple);
+	--brand-color: var(--bd-purple);
+	--btn-primary: var(--bd-purple);
+}
+
+/* ---- primary actions (Save, Submit, New): v16 uses Espresso es-button[data-variant=solid] ---- */
+.btn-primary,
+.btn.btn-primary,
+.es-button[data-variant="solid"],
+.es-button.primary-action {
+	background-color: var(--bd-purple) !important;
+	border-color: var(--bd-purple) !important;
+	color: #fff !important;
+}
+.btn-primary:hover,
+.btn-primary:focus,
+.es-button[data-variant="solid"]:hover,
+.es-button.primary-action:hover {
+	background-color: var(--bd-purple-hover) !important;
+}
+.btn-primary-light {
+	color: var(--bd-purple) !important;
+}
+
+/* ---- left dock (app rail) in Big Daddy night with gold accents ---- */
+.dock {
+	background: linear-gradient(180deg, var(--bd-night) 0%, #1d1430 100%) !important;
+	border-right: 1px solid rgba(255, 207, 63, 0.25) !important;
+}
+.dock .dock-item,
+.dock .dock-item-icon,
+.dock .dock-item svg {
+	color: #e9dfc0 !important;
+	stroke: currentColor;
+}
+.dock .dock-item:hover {
+	background: rgba(255, 255, 255, 0.08) !important;
+}
+.dock .dock-item.active {
+	background: rgba(255, 207, 63, 0.18) !important;
+	box-shadow: inset 0 0 0 1px rgba(255, 207, 63, 0.55);
+}
+.dock .dock-item.active .dock-item-icon,
+.dock .dock-item.active svg {
+	color: var(--bd-gold) !important;
+}
+.dock .header-logo img {
+	content: url("/assets/bigdaddy_hospitality/images/bd-emblem.png");
+	object-fit: contain;
+	background: transparent !important;
+}
+
+/* ---- module sidebar: selected item = soft purple pill, no edge bar ---- */
+.body-sidebar .sidebar-item-container.active-sidebar > .standard-sidebar-item,
+.body-sidebar .standard-sidebar-item.active-sidebar {
+	background: rgba(69, 47, 120, 0.09) !important;
+	box-shadow: none !important;
+	border: none !important;
+	border-left: none !important;
+	border-radius: 8px;
+	color: var(--bd-purple) !important;
+	font-weight: 600;
+}
+.body-sidebar .sidebar-item-container.active-sidebar > .standard-sidebar-item::before,
+.body-sidebar .standard-sidebar-item.active-sidebar::before {
+	display: none !important;
+}
+.body-sidebar .sidebar-item-container.active-sidebar > .standard-sidebar-item svg,
+.body-sidebar .standard-sidebar-item.active-sidebar svg {
+	color: var(--bd-purple) !important;
+}
+.body-sidebar .sidebar-header .header-title {
+	color: var(--bd-purple);
+	font-weight: 600;
+}
+
+/* ---- links & focus ---- */
+a.text-primary,
+.form-link-title,
+.link-btn {
+	color: var(--bd-purple);
+}
+input[type="checkbox"]:checked {
+	background-color: var(--bd-purple) !important;
+	border-color: var(--bd-purple) !important;
+}
+
+/* ---- Guest Pass status pills ---- */
+.indicator-pill.bd-gold {
+	background: rgba(255, 207, 63, 0.2);
+	color: #6b5200;
+}

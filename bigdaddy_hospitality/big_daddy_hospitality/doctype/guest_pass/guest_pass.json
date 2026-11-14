@@ -1,0 +1,311 @@
+{
+ "actions": [],
+ "autoname": "BD-GP-.YYYY.-.#####",
+ "creation": "2026-11-14 18:00:00.000000",
+ "default_print_format": "Big Daddy Guest Pass",
+ "description": "One guest's paid entry package: validated at the entry desk and redeemed at outlets.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "section_break_0",
+  "guest_name",
+  "mobile_no",
+  "customer",
+  "column_break_1",
+  "id_type",
+  "id_number",
+  "age_confirmed",
+  "section_break_2",
+  "package_plan",
+  "company",
+  "booking_channel",
+  "column_break_3",
+  "visit_date",
+  "valid_till",
+  "persons",
+  "amount",
+  "section_break_4",
+  "sales_invoice",
+  "column_break_5",
+  "status",
+  "pass_code",
+  "section_break_6",
+  "checked_in_at",
+  "column_break_7",
+  "checked_in_by",
+  "section_break_8",
+  "entitlements",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_break_0",
+   "fieldtype": "Section Break",
+   "label": "Guest"
+  },
+  {
+   "fieldname": "guest_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Guest Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "mobile_no",
+   "fieldtype": "Data",
+   "in_global_search": 1,
+   "label": "Mobile No",
+   "options": "Phone"
+  },
+  {
+   "description": "Billing customer (use Walk-in Guest for walk-ins)",
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "id_type",
+   "fieldtype": "Select",
+   "label": "ID Type",
+   "options": "\nAadhaar\nPassport\nDriving Licence\nVoter ID\nPAN\nOther"
+  },
+  {
+   "fieldname": "id_number",
+   "fieldtype": "Data",
+   "label": "ID Number"
+  },
+  {
+   "description": "Guest's ID checked against the plan's minimum age",
+   "fieldname": "age_confirmed",
+   "fieldtype": "Check",
+   "label": "Age Verified"
+  },
+  {
+   "fieldname": "section_break_2",
+   "fieldtype": "Section Break",
+   "label": "Package"
+  },
+  {
+   "fieldname": "package_plan",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Package Plan",
+   "options": "Package Plan",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "package_plan.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "default": "Walk-in",
+   "fieldname": "booking_channel",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Booking Channel",
+   "options": "Walk-in\nOnline\nTravel Agent\nCorporate\nComplimentary"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Today",
+   "fieldname": "visit_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Visit Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "valid_till",
+   "fieldtype": "Date",
+   "label": "Valid Till",
+   "read_only": 1
+  },
+  {
+   "fieldname": "persons",
+   "fieldtype": "Int",
+   "label": "Guests Covered",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_4",
+   "fieldtype": "Section Break",
+   "label": "Billing & Status"
+  },
+  {
+   "description": "Must be submitted and fully paid before the pass can be issued (not needed for Complimentary)",
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "label": "Sales Invoice",
+   "no_copy": 1,
+   "options": "Sales Invoice"
+  },
+  {
+   "fieldname": "column_break_5",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "Draft\nIssued\nChecked In\nExpired\nCancelled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pass_code",
+   "fieldtype": "Data",
+   "in_global_search": 1,
+   "label": "Pass Code",
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "eval:doc.docstatus==1",
+   "fieldname": "section_break_6",
+   "fieldtype": "Section Break",
+   "label": "Check-in"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "checked_in_at",
+   "fieldtype": "Datetime",
+   "label": "Checked In At",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_7",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "checked_in_by",
+   "fieldtype": "Link",
+   "label": "Checked In By",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_8",
+   "fieldtype": "Section Break",
+   "label": "Entitlements"
+  },
+  {
+   "fieldname": "entitlements",
+   "fieldtype": "Table",
+   "label": "Entitlements",
+   "no_copy": 1,
+   "options": "Guest Pass Entitlement",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Guest Pass",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-11-14 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "Guest Pass",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Big Daddy Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entry Desk",
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Outlet Captain"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  }
+ ],
+ "search_fields": "guest_name,mobile_no,pass_code",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "guest_name",
+ "track_changes": 1
+}

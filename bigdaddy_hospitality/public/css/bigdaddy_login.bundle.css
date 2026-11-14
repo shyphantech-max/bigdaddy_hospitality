@@ -1,0 +1,138 @@
+/*
+ * Big Daddy branded login (Frappe v16 /login, /update-password).
+ * Desktop: split hero, brand on the left and sign-in card on the right.
+ * Tablet/phone: centred card with the logo on top.
+ */
+body[data-path="login"],
+body[data-path="update-password"] {
+	min-height: 100vh;
+	background:
+		radial-gradient(ellipse at 15% 20%, rgba(162, 78, 234, 0.35) 0%, rgba(162, 78, 234, 0) 45%),
+		radial-gradient(ellipse at 85% 90%, rgba(211, 173, 60, 0.18) 0%, rgba(211, 173, 60, 0) 40%),
+		linear-gradient(135deg, #1d1430 0%, #110d1b 60%, #0a0711 100%) !important;
+	background-attachment: fixed !important;
+}
+body[data-path="login"] .navbar,
+body[data-path="login"] footer,
+body[data-path="login"] .web-footer,
+body[data-path="update-password"] .navbar,
+body[data-path="update-password"] footer,
+body[data-path="update-password"] .web-footer {
+	display: none !important;
+}
+
+/* ---- sign-in card ---- */
+body[data-path="login"] .login-content.page-card,
+body[data-path="update-password"] .page-card {
+	position: relative;
+	z-index: 2;
+	background: #fff;
+	border: none;
+	border-top: 4px solid #d3ad3c;
+	border-radius: 16px;
+	box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(211, 173, 60, 0.25);
+}
+body[data-path="login"] .page-card-head::before {
+	content: "STAFF PORTAL";
+	display: block;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.22em;
+	color: #a07f1d;
+}
+body[data-path="login"] .app-logo {
+	max-height: 70px !important;
+	width: auto !important;
+	height: auto !important;
+}
+body[data-path="login"] .page-card-head-text h4,
+body[data-path="login"] .page-card-head-text .h4 {
+	color: #110d1b;
+}
+body[data-path="login"] .form-control:focus {
+	border-color: #452f78 !important;
+	box-shadow: 0 0 0 3px rgba(69, 47, 120, 0.18) !important;
+}
+body[data-path="login"] .es-button[data-variant="solid"],
+body[data-path="update-password"] .es-button[data-variant="solid"] {
+	background: linear-gradient(180deg, #54398f 0%, #452f78 100%) !important;
+	color: #fff !important;
+	border: none !important;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+body[data-path="login"] .es-button[data-variant="solid"]:hover {
+	background: #3a2766 !important;
+}
+body[data-path="login"] .btn-login-option {
+	border: 1px solid rgba(69, 47, 120, 0.2) !important;
+}
+
+/* ---- desktop: brand hero on the left ---- */
+@media (min-width: 992px) {
+	body[data-path="login"] .page-content-wrapper {
+		min-height: 100vh;
+		display: flex;
+		align-items: center;
+	}
+	body[data-path="login"] main {
+		width: 100%;
+		max-width: 1180px;
+		margin: 0 auto;
+	}
+	body[data-path="login"] .login-content.page-card {
+		margin-left: auto !important;
+		margin-right: 6% !important;
+		max-width: 400px;
+	}
+	/* card logo is redundant next to the hero logo */
+	body[data-path="login"] .login-content .app-logo {
+		display: none;
+	}
+	body[data-path="login"] .page-content-wrapper::before {
+		content: "";
+		position: fixed;
+		left: 8%;
+		top: 50%;
+		width: 34vw;
+		max-width: 440px;
+		height: 50vh;
+		transform: translateY(-62%);
+		background: url("/assets/bigdaddy_hospitality/images/bd-logo-stacked.png") center bottom / contain no-repeat;
+		filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.5));
+		pointer-events: none;
+	}
+	body[data-path="login"] .page-content-wrapper::after {
+		content: "Welcome to the Big Life\A BIG  \00B7  BOLD  \00B7  GLAMOROUS";
+		white-space: pre;
+		position: fixed;
+		left: 8%;
+		/* logo box ends at 50% + 19vh (height 50vh shifted up 62%) */
+		top: calc(50% + 19vh + 22px);
+		width: 34vw;
+		max-width: 440px;
+		text-align: center;
+		color: #f3e7c0;
+		font-size: 22px;
+		line-height: 1.9;
+		font-weight: 300;
+		letter-spacing: 0.04em;
+		pointer-events: none;
+	}
+}
+
+/* ---- tablet / phone ---- */
+@media (max-width: 991.98px) {
+	body[data-path="login"] .login-content.page-card {
+		margin: 6vh auto !important;
+		max-width: 420px;
+		height: auto !important;
+		min-height: 0 !important;
+	}
+	body[data-path="login"] .page-content-wrapper,
+	body[data-path="login"] main,
+	body[data-path="login"] .page_content {
+		min-height: 0 !important;
+		height: auto !important;
+	}
+}

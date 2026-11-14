@@ -1,0 +1,80 @@
+{
+ "actions": [],
+ "creation": "2026-11-14 18:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "benefit",
+  "outlet",
+  "unlimited",
+  "allowed_qty",
+  "redeemed_qty",
+  "balance_qty"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "benefit",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Benefit",
+   "options": "Entry\nBuffet Dinner\nSnacks\nHouse Brand Drinks\nPremium Drinks\nImported Drinks\nPromotional Voucher\nLive Entertainment\nLounge Access\nTournament Entry\nOther",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "outlet",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Redeemable At",
+   "options": "Outlet",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "unlimited",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Unlimited",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "allowed_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Allowed",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "redeemed_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Redeemed",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "balance_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Balance",
+   "no_copy": 1,
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-14 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "Guest Pass Entitlement",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
