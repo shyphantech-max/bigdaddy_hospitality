@@ -101,3 +101,41 @@ def make_sales_invoice(guest_pass: str) -> str:
 	si.insert()
 	gp.db_set("sales_invoice", si.name)
 	return si.name
+
+
+# label, Number Card, list route opened when the tile is clicked
+HOME_FIGURES = [
+	("Sales today", "BD Sales Today", "/desk/sales-invoice"),
+	("Bills today", "BD Bills Today", "/desk/sales-invoice"),
+	("Guest passes today", "BD Guest Passes Today", "/desk/guest-pass"),
+	("Awaiting approval", "BD Requisitions Awaiting Approval", "/desk/material-request?workflow_state=Pending%20Approval"),
+	("Open indents", "BD Open Indents", "/desk/material-request"),
+	("Orders to receive", "BD POs To Receive", "/desk/purchase-order"),
+	("Purchases this month", "BD Purchases This Month", "/desk/purchase-order"),
+	("Stock value", "BD Stock Value", "/desk/query-report/Stock Balance"),
+]
+
+
+@frappe.whitelist()
+def home_summary() -> list[dict]:
+	"""Live figures for the home screen, only those the signed-in user may read.
+
+	Each figure is one of the dashboard Number Cards, evaluated now with the user's own
+	permissions, so nothing here is stored or hard-coded."""
+	from frappe.desk.doctype.number_card.number_card import get_result
+
+	out = []
+	for label, card, route in HOME_FIGURES:
+		if not frappe.db.exists("Number Card", card):
+			continue
+		doc = frappe.get_cached_doc("Number Card", card)
+		if not frappe.has_permission(doc.document_type, "read"):
+			continue
+		try:
+			value = get_result(doc.as_dict(), doc.filters_json)
+		except frappe.PermissionError:
+			frappe.clear_last_message()
+			continue
+		out.append({"label": label, "value": value, "currency": doc.currency if doc.function in ("Sum", "Average")
+			else None, "route": route, "color": doc.color})
+	return out
