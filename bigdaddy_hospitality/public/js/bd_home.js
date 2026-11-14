@@ -79,7 +79,12 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 .bd-kpi-delta .down { color: #c0392b; font-weight: 600; }
 .bd-kpi.is-loading .bd-kpi-value { height: 22px; width: 70%; border-radius: 6px; background: #efedf4; }
 
-.bd-body { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+.bd-body { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 16px; align-items: stretch; }
+/* both columns end level: the last card in each column takes up the remaining height */
+.bd-right .bd-recent { flex: 1; }
+.bd-left .bd-modules { flex: 1; grid-auto-rows: 1fr; }
+/* dashboards (workspaces): the grey canvas always reaches the bottom of the screen */
+#page-Workspaces .layout-main-section-wrapper, #page-Workspaces .layout-main-section { min-height: calc(100vh - 49px); }
 .bd-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .bd-panel { padding: 18px 20px; min-width: 0; }
 .bd-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -114,6 +119,28 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 .bd-empty { padding: 28px 0 12px; text-align: center; color: #6b6878; font-size: 13px; }
 .bd-empty b { display: block; color: #1e7a43; font-size: 14px; margin-bottom: 2px; }
 
+/* tabs */
+.bd-tabs { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; background: #fff;
+	border: 1px solid #e6e4ec; border-radius: 12px; }
+.bd-tab { appearance: none; border: 1px solid transparent; background: transparent; color: #4a4658; padding: 9px 16px;
+	border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+	transition: border-color .15s ease, color .15s ease, background .15s ease; }
+.bd-tab:hover, .bd-tab:focus-visible { border-color: #452f78; color: #1f1a2e; }
+.bd-tab.active, .bd-tab.active:hover { background: #452f78; border-color: #452f78; color: #fff; font-weight: 600; }
+.bd-tab-head { margin-top: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bd-tab-title { font-size: 16px; font-weight: 700; color: #1f1a2e; }
+.bd-link { color: #452f78; font-size: 13px; font-weight: 600; text-decoration: none; }
+.bd-link:hover { text-decoration: underline; }
+.bd-tab-cards { margin-top: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.bd-tab-cards .bd-kpi-value { margin-top: 8px; }
+/* 12-column chart grid */
+.bd-grid12 { margin-top: 16px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.bd-chart-card { padding: 18px 20px 8px; min-width: 0; }
+.bd-chart-card .bd-chart { min-height: 250px; }
+.bd-chart-empty { height: 250px; display: grid; place-items: center; color: #9a97a6; font-size: 13px; }
+.bd-section-label { margin-top: 24px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6b6878; }
+.bd-skel { height: 300px; border-radius: 12px; background: linear-gradient(90deg, #f1eff5 0%, #f8f7fa 50%, #f1eff5 100%); }
+@media (max-width: 1000px) { .bd-grid12 > * { grid-column: span 12 !important; } .bd-tab-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1400px) { .bd-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1200px) { .bd-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1000px) { .bd-body { grid-template-columns: 1fr; } }
@@ -251,6 +278,8 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 				</div>
 				<div class="bd-hero-emblem" role="img" aria-label="Big Daddy"></div>
 			</div>
+			<div class="bd-tabs" role="tablist" hidden></div>
+			<div class="bd-tabpanel" data-panel="overview">
 			<div class="bd-kpis">${'<div class="bd-card bd-kpi is-loading"><div class="bd-kpi-top"><span class="bd-ico"></span></div><div class="bd-kpi-value"></div></div>'.repeat(6)}</div>
 			<div class="bd-body">
 				<div class="bd-col bd-left">
@@ -265,7 +294,11 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 					<div class="bd-card bd-panel bd-attention"><div class="bd-panel-title">${esc(__("Needs your attention"))}</div></div>
 					<div class="bd-card bd-panel bd-recent"><div class="bd-panel-title">${esc(__("Recent activity"))}</div></div>
 				</div>
-			</div>`;
+			</div>
+			<div class="bd-section-label">${esc(__("Insights"))}</div>
+			<div class="bd-grid12 bd-overview-charts"><div class="bd-skel" style="grid-column: span 12"></div></div>
+			</div>
+			<div class="bd-tabpanel" data-panel="dept" hidden></div>`;
 		container.insertBefore(home, container.querySelector(".icons-container"));
 		build_appnav(container);
 
@@ -297,6 +330,107 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			render_attention(home, d.attention || []);
 			render_recent(home, d.recent || []);
 		}).catch(() => { home.querySelector(".bd-kpis").innerHTML = ""; });
+
+		load_charts(home.querySelector(".bd-overview-charts"), "overview");
+		frappe.call({ method: "bigdaddy_hospitality.api.home_tabs", type: "GET" }).then((r) => {
+			render_tabs(home, (r && r.message) || []);
+		});
+	}
+
+	const TAB_KEY = "bd-home-tab";
+	const DASH = { sales: "sales-dashboard", finance: "finance-dashboard", purchasing: "purchase-dashboard",
+		stores: "stores-dashboard", front: "front-office-dashboard" };
+	const BRAND = ["#452f78", "#d3ad3c", "#a24eea", "#2e86c1", "#1e8449", "#e67e22", "#c0392b", "#7f8c8d"];
+	const remember = (k) => { try { localStorage.setItem(TAB_KEY, k); } catch (e) { /* storage unavailable */ } };
+	const recall = () => { try { return localStorage.getItem(TAB_KEY); } catch (e) { return null; } };
+
+	function render_tabs(home, tabs) {
+		const bar = home.querySelector(".bd-tabs");
+		if (tabs.length < 2) return;
+		bar.hidden = false;
+		bar.innerHTML = tabs.map((t) => `<button type="button" role="tab" class="bd-tab" data-tab="${esc(t.key)}">${esc(__(t.label))}</button>`).join("");
+		bar.addEventListener("click", (e) => {
+			const b = e.target.closest(".bd-tab");
+			if (b) select_tab(home, b.dataset.tab, tabs);
+		});
+		const saved = recall();
+		select_tab(home, tabs.some((t) => t.key === saved) ? saved : "overview", tabs);
+	}
+
+	function select_tab(home, key, tabs) {
+		remember(key);
+		home.querySelectorAll(".bd-tab").forEach((b) => {
+			const on = b.dataset.tab === key;
+			b.classList.toggle("active", on);
+			b.setAttribute("aria-selected", on);
+		});
+		const overview = home.querySelector('[data-panel="overview"]');
+		const dept = home.querySelector('[data-panel="dept"]');
+		overview.hidden = key !== "overview";
+		dept.hidden = key === "overview";
+		if (key === "overview") return;
+		const tab = tabs.find((t) => t.key === key) || {};
+		const dash = DASH[key] && frappe.workspaces && frappe.workspaces[DASH[key]] ? DASH[key] : null;
+		dept.innerHTML = `<div class="bd-tab-head"><div class="bd-tab-title">${esc(__(tab.label || ""))}</div>
+				${dash ? `<a class="bd-link" href="/desk/${esc(dash)}">${esc(__("Open full dashboard"))} &rarr;</a>` : ""}</div>
+			<div class="bd-tab-cards">${'<div class="bd-card bd-kpi is-loading"><div class="bd-kpi-value"></div></div>'.repeat(4)}</div>
+			<div class="bd-grid12"><div class="bd-skel" style="grid-column: span 12"></div></div>`;
+		load_charts(dept.querySelector(".bd-grid12"), key, dept.querySelector(".bd-tab-cards"));
+	}
+
+	function load_charts(grid, key, cards_el) {
+		frappe.call({ method: "bigdaddy_hospitality.api.home_tab", args: { tab: key }, type: "GET" }).then((r) => {
+			const d = (r && r.message) || {};
+			if (cards_el) {
+				cards_el.innerHTML = (d.cards || []).map((c) => `<div class="bd-card bd-kpi">
+					<div class="bd-kpi-label">${esc(__(c.label))}</div>
+					<div class="bd-kpi-value" style="color:${esc(c.color || "#1f1a2e")}">${esc(c.currency ? money(c.value, c.currency) : format_number(c.value, null, 0))}</div></div>`).join("");
+				if (!(d.cards || []).length) cards_el.remove();
+			}
+			const charts = d.charts || [];
+			if (!charts.length) {
+				grid.innerHTML = `<div class="bd-card bd-panel bd-empty" style="grid-column: span 12">${esc(__("No charts available for your role."))}</div>`;
+				return;
+			}
+			grid.innerHTML = charts.map((c, i) => `<div class="bd-card bd-chart-card" style="grid-column: span ${Math.min(12, Math.max(3, c.col || 6))}">
+				<div class="bd-panel-title">${esc(__(c.title))}</div><div class="bd-chart" data-i="${i}"></div></div>`).join("");
+			charts.forEach((c, i) => draw_chart(grid.querySelector(`.bd-chart[data-i="${i}"]`), c));
+		}).catch(() => {
+			grid.innerHTML = `<div class="bd-card bd-panel bd-empty" style="grid-column: span 12">${esc(__("Could not load charts."))}</div>`;
+		});
+	}
+
+	function axis_label(label, c) {
+		const str = String(label);
+		let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str), d;
+		if (m) d = new Date(+m[1], +m[2] - 1, +m[3]);
+		else if ((m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(str))) d = new Date(+m[3], +m[2] - 1, +m[1]);
+		else return label;
+		return c.time_interval === "Monthly" || c.time_interval === "Quarterly" || c.time_interval === "Yearly"
+			? d.toLocaleDateString(undefined, { month: "short", year: "2-digit" })
+			: d.toLocaleDateString(undefined, { day: "2-digit", month: "short" });
+	}
+
+	function draw_chart(el, c) {
+		const data = c.data || {};
+		const labels = (data.labels || []).map((l) => axis_label(l === null ? __("Not set") : l, c));
+		const datasets = (data.datasets || []).map((ds) => ({ name: ds.name, values: ds.values || [] }));
+		const has_data = labels.length && datasets.some((ds) => ds.values.some((v) => +v));
+		if (!has_data || !frappe.Chart) {
+			el.innerHTML = `<div class="bd-chart-empty">${esc(__("No data yet"))}</div>`;
+			return;
+		}
+		const type = { Line: "line", Bar: "bar", Pie: "pie", Donut: "donut", Percentage: "percentage" }[c.type] || "bar";
+		const round = ["pie", "donut", "percentage"].includes(type);
+		new frappe.Chart(el, {
+			type, height: 250, data: { labels, datasets },
+			colors: round ? (c.colors || BRAND) : [c.color || "#452f78"],
+			axisOptions: { xIsSeries: !!c.timeseries, shortenYAxisNumbers: 1 },
+			lineOptions: { regionFill: 1, hideDots: labels.length > 20 ? 1 : 0 },
+			barOptions: { spaceRatio: 0.5 },
+			truncateLegends: true,
+			tooltipOptions: { formatTooltipY: (v) => (c.currency ? money(v, c.currency) : format_number(v, null, 0)) },
+		});
 	}
 
 	function delta_html(k) {

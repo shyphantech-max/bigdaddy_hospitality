@@ -235,3 +235,89 @@ def home_summary() -> dict:
 	recent.sort(key=lambda x: x["modified"], reverse=True)
 
 	return {"kpis": kpis, "trend": trend, "attention": attention, "recent": recent[:8]}
+
+
+# home-screen tabs: key, label, dashboard workspace whose cards/charts the tab shows, doctype gate
+HOME_TABS = [
+	("overview", "Overview", None, None),
+	("sales", "Sales & Outlets", "Sales Dashboard", "Sales Invoice"),
+	("finance", "Finance", "Finance Dashboard", "Payment Entry"),
+	("purchasing", "Purchasing", "Purchase Dashboard", "Purchase Order"),
+	("stores", "Stores & Indents", "Stores Dashboard", "Material Request"),
+	("front", "Front Office", "Front Office Dashboard", "Guest Pass"),
+]
+# extra charts on the Overview tab: chart, width in a 12-column grid
+OVERVIEW_TAB_CHARTS = [("BD Sales by Outlet", 4), ("BD Collections by Payment Mode", 4),
+	("BD Stock Value by Location", 4), ("BD Monthly Sales", 6), ("BD Monthly Purchases", 6)]
+
+
+@frappe.whitelist()
+def home_tabs() -> list[dict]:
+	"""Tabs the signed-in user may open (a tab needs read access to its department's main doctype)."""
+	return [{"key": k, "label": label} for k, label, ws, gate in HOME_TABS
+		if not gate or (frappe.db.exists("Workspace", ws) and frappe.has_permission(gate, "read"))]
+
+
+@frappe.whitelist()
+def home_tab(tab: str) -> dict:
+	"""Live cards and chart data for one home-screen tab, evaluated with the user's own permissions.
+
+	Department tabs reuse the department dashboard's Number Cards and Dashboard Charts in the same
+	order and widths, so the home screen and the dashboards always agree."""
+	import json
+
+	from frappe.desk.doctype.dashboard_chart.dashboard_chart import get as chart_get
+	from frappe.desk.doctype.number_card.number_card import get_result
+
+	spec = next((t for t in HOME_TABS if t[0] == tab), None)
+	if not spec:
+		frappe.throw(_("Unknown tab"))
+	_key, _label, ws_name, gate = spec
+	if gate and not frappe.has_permission(gate, "read"):
+		raise frappe.PermissionError
+
+	card_names, chart_cols = [], []
+	if ws_name:
+		ws = frappe.get_cached_doc("Workspace", ws_name)  # layout only; data below honours permissions
+		by_card = {r.label: r.number_card_name for r in ws.number_cards}
+		by_chart = {r.label: r.chart_name for r in ws.charts}
+		for block in json.loads(ws.content or "[]"):
+			data = block.get("data") or {}
+			if block.get("type") == "number_card" and data.get("number_card_name") in by_card:
+				card_names.append(by_card[data["number_card_name"]])
+			elif block.get("type") == "chart" and data.get("chart_name") in by_chart:
+				chart_cols.append((by_chart[data["chart_name"]], int(data.get("col") or 6)))
+	else:
+		chart_cols = list(OVERVIEW_TAB_CHARTS)
+
+	cards = []
+	for name in card_names:
+		doc = frappe.get_cached_doc("Number Card", name)
+		if not frappe.has_permission(doc.document_type, "read"):
+			continue
+		try:
+			value = get_result(doc.as_dict(), doc.filters_json)
+		except frappe.PermissionError:
+			frappe.clear_last_message()
+			continue
+		cards.append({"label": doc.label.removeprefix("BD "), "value": value, "color": doc.color,
+			"currency": doc.currency if doc.function in ("Sum", "Average") else None})
+
+	charts = []
+	for name, col in chart_cols:
+		if not frappe.db.exists("Dashboard Chart", name):
+			continue
+		doc = frappe.get_doc("Dashboard Chart", name)
+		if not frappe.has_permission("Dashboard Chart", doc=doc):
+			continue
+		try:
+			# no_cache: Frappe caches chart data per chart, not per user, so always compute live here
+			data = chart_get(chart=doc.as_dict(), no_cache=1)
+		except frappe.PermissionError:
+			frappe.clear_last_message()
+			continue
+		options = frappe.parse_json(doc.custom_options) if doc.custom_options else {}
+		charts.append({"title": name.removeprefix("BD "), "type": doc.type, "col": col, "color": doc.color,
+			"colors": options.get("colors"), "currency": doc.currency, "timeseries": doc.timeseries,
+			"time_interval": doc.time_interval, "data": data or {}})
+	return {"cards": cards, "charts": charts}
