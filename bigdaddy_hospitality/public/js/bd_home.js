@@ -17,32 +17,44 @@
 /* the app tiles move into the top bar */
 #page-desktop .desktop-container .icons-container { display: none !important; }
 
-.bd-appnav { display: flex; align-items: center; gap: 4px; height: 36px; padding: 3px; border: 1px solid #e6e4ec;
-	border-radius: 10px; background: #f7f6fa; }
-.bd-appnav a { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 7px;
-	color: #3d3a4a; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
-	border: 1px solid transparent; transition: border-color .15s ease, background .15s ease; }
-.bd-appnav a:hover, .bd-appnav a:focus-visible { border-color: #452f78; background: #fff; text-decoration: none; color: #1f1a2e; }
-.bd-appnav img { width: 18px; height: 18px; object-fit: contain; border-radius: 4px; }
-.bd-appnav-label { font-size: 12px; font-weight: 600; color: #8a8796; padding: 0 6px 0 8px; }
-@media (max-width: 1000px) { .bd-appnav a span, .bd-appnav-label { display: none; } }
-
 .bd-home { width: 100%; color: #1f1a2e; }
 /* lucide icons are outlines: stroke, not fill */
 .bd-ico svg, .bd-btn svg, .bd-menu svg, .bd-appnav svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.bd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.bd-head h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; color: #1f1a2e; }
-.bd-head-sub { margin-top: 4px; font-size: 13px; color: #6b6878; }
-.bd-head-actions { display: flex; gap: 8px; position: relative; }
-.bd-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px;
-	border: 1px solid #dcd9e4; background: #fff; color: #1f1a2e; font-size: 13px; font-weight: 600; cursor: pointer;
-	transition: border-color .15s ease, background .15s ease; }
-.bd-btn:hover, .bd-btn:focus-visible { border-color: #452f78; }
-.bd-btn.primary { background: #452f78; border-color: #452f78; color: #fff; }
-.bd-btn.primary:hover { background: #3a2766; }
+.bd-hero { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px;
+	padding: 28px 36px; border-radius: 18px; color: #fff;
+	background:
+		radial-gradient(ellipse at 88% 0%, rgba(211,173,60,.30) 0%, rgba(211,173,60,0) 45%),
+		radial-gradient(ellipse at 0% 100%, rgba(162,78,234,.35) 0%, rgba(162,78,234,0) 50%),
+		linear-gradient(120deg, #1d1430 0%, #33235c 55%, #452f78 100%); }
+.bd-hero-text { min-width: 0; }
+.bd-hero-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #e9cf7c; }
+.bd-hero h1 { margin: 8px 0 4px; font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; color: #fff; }
+.bd-hero p { margin: 0; font-size: 14px; color: rgba(255,255,255,.75); }
+.bd-hero-emblem { width: 132px; height: 132px; flex: none;
+	background: url(/assets/bigdaddy_hospitality/images/bd-emblem.png) center / contain no-repeat;
+	filter: drop-shadow(0 8px 24px rgba(0,0,0,.35)); }
+.bd-head-actions { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; position: relative; }
+.bd-appnav { display: flex; align-items: center; gap: 4px; height: 38px; padding: 3px; border-radius: 10px;
+	background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.18); }
+.bd-appnav-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+	color: #e9cf7c; padding: 0 8px 0 10px; }
+.bd-appnav a { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 7px;
+	color: #fff; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
+	border: 1px solid transparent; transition: border-color .15s ease, background .15s ease; }
+.bd-appnav a:hover, .bd-appnav a:focus-visible { border-color: #e9cf7c; background: rgba(255,255,255,.10);
+	color: #fff; text-decoration: none; }
+.bd-appnav img { width: 18px; height: 18px; object-fit: contain; border-radius: 4px; background: #fff; padding: 1px; }
+.bd-btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 10px;
+	border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; font-size: 13px;
+	font-weight: 600; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.bd-btn:hover, .bd-btn:focus-visible { border-color: #e9cf7c; background: rgba(255,255,255,.14); }
+.bd-btn.primary { background: #d3ad3c; border-color: #d3ad3c; color: #1d1430; }
+.bd-btn.primary:hover, .bd-btn.primary:focus-visible { background: #e2bf52; border-color: #e2bf52; }
 .bd-btn svg { width: 16px; height: 16px; }
-.bd-menu { position: absolute; right: 0; top: 42px; z-index: 20; min-width: 240px; padding: 6px; background: #fff;
+@media (max-width: 1000px) { .bd-appnav a span { display: none; } }
+@media (max-width: 700px) { .bd-hero { padding: 22px; } .bd-hero h1 { font-size: 22px; } .bd-hero-emblem { width: 72px; height: 72px; } }
+.bd-menu { position: absolute; left: 0; top: 46px; z-index: 20; min-width: 240px; padding: 6px; background: #fff;
 	border: 1px solid #e6e4ec; border-radius: 10px; box-shadow: 0 12px 32px rgba(17,13,27,.12); display: none; }
 .bd-menu.open { display: block; }
 .bd-menu button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 10px; border: 0; background: none;
@@ -226,16 +238,18 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 		const home = document.createElement("section");
 		home.className = "bd-home";
 		home.innerHTML = `
-			<div class="bd-head">
-				<div>
+			<div class="bd-hero">
+				<div class="bd-hero-text">
+					<div class="bd-hero-eyebrow">${esc(today)}</div>
 					<h1>${esc(greeting())}, ${esc(name)}</h1>
-					<div class="bd-head-sub">${esc(today)} &middot; ${esc(__("Big Daddy Casino, Goa"))}</div>
+					<p>${esc(__("Here is what is happening at Big Daddy Casino, Goa today."))}</p>
+					<div class="bd-head-actions">
+						${actions.length ? `<span class="bd-create-wrap" style="position:relative"><button type="button" class="bd-btn bd-create" aria-haspopup="true" aria-expanded="false">${icon("plus")}${esc(__("Create"))}</button>
+							<div class="bd-menu" role="menu"></div></span>` : ""}
+						${has_dashboard ? `<button type="button" class="bd-btn primary bd-open-dash">${icon("layout-dashboard")}${esc(__("Management Dashboard"))}</button>` : ""}
+					</div>
 				</div>
-				<div class="bd-head-actions">
-					${actions.length ? `<button type="button" class="bd-btn bd-create" aria-haspopup="true" aria-expanded="false">${icon("plus")}${esc(__("Create"))}</button>
-						<div class="bd-menu" role="menu"></div>` : ""}
-					${has_dashboard ? `<button type="button" class="bd-btn primary bd-open-dash">${icon("layout-dashboard")}${esc(__("Management Dashboard"))}</button>` : ""}
-				</div>
+				<div class="bd-hero-emblem" role="img" aria-label="Big Daddy"></div>
 			</div>
 			<div class="bd-kpis">${'<div class="bd-card bd-kpi is-loading"><div class="bd-kpi-top"><span class="bd-ico"></span></div><div class="bd-kpi-value"></div></div>'.repeat(6)}</div>
 			<div class="bd-body">
