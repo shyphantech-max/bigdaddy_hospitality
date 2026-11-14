@@ -204,7 +204,7 @@ def home_summary() -> dict:
 			fields=["posting_date", {"SUM": "base_grand_total", "as": "total"}], group_by="posting_date")
 		by_day = {getdate(r.posting_date): flt(r.total) for r in rows}
 		days = [add_days(start, i) for i in range(14)]
-		trend = {"labels": [getdate(d).strftime("%d %b") for d in days],
+		trend = {"labels": [getdate(d).strftime("%d %b") for d in days], "dates": [str(getdate(d)) for d in days],
 			"values": [by_day.get(getdate(d), 0) for d in days], "currency": currency}
 
 	attention = []
@@ -300,7 +300,7 @@ def home_tab(tab: str) -> dict:
 		except frappe.PermissionError:
 			frappe.clear_last_message()
 			continue
-		cards.append({"label": doc.label.removeprefix("BD "), "value": value, "color": doc.color,
+		cards.append({"name": doc.name, "label": doc.label.removeprefix("BD "), "value": value, "color": doc.color,
 			"currency": doc.currency if doc.function in ("Sum", "Average") else None})
 
 	charts = []
@@ -317,7 +317,7 @@ def home_tab(tab: str) -> dict:
 			frappe.clear_last_message()
 			continue
 		options = frappe.parse_json(doc.custom_options) if doc.custom_options else {}
-		charts.append({"title": name.removeprefix("BD "), "type": doc.type, "col": col, "color": doc.color,
+		charts.append({"name": name, "title": name.removeprefix("BD "), "type": doc.type, "col": col, "color": doc.color,
 			"colors": options.get("colors"), "currency": doc.currency, "timeseries": doc.timeseries,
 			"time_interval": doc.time_interval, "data": data or {}})
 	return {"cards": cards, "charts": charts}
@@ -391,3 +391,67 @@ def home_operations(period: str = "today") -> dict:
 		out["notices"] = [{"name": n.name, "title": n.title, "text": (strip_html(n.content or "") or "")[:180],
 			"by": frappe.utils.get_fullname(n.owner), "modified": str(n.modified)} for n in notes]
 	return out
+
+
+def _route_options(filters, doctype):
+	"""Number-card / chart filters -> list route_options ({field: [[op, value], ...]}) for `doctype`."""
+	opts = {}
+	for f in filters or []:
+		if len(f) == 4:
+			dt, field, op, value = f
+			if dt and dt != doctype:
+				continue  # a child-table condition cannot be expressed on the parent list
+		else:
+			field, op, value = f
+		opts.setdefault(field, []).append([op, value])
+	return opts
+
+
+@frappe.whitelist()
+def card_drill(card_name: str) -> dict:
+	"""Where a click on a Number Card should go: its doctype list with the card's filters."""
+	doc = frappe.get_doc("Number Card", card_name)
+	if not frappe.has_permission(doc.document_type, "read"):
+		raise frappe.PermissionError
+	return {"doctype": doc.document_type, "route_options": _route_options(frappe.parse_json(doc.filters_json), doc.document_type)}
+
+
+@frappe.whitelist()
+def chart_drill(chart_name: str, index: int | None = None) -> dict:
+	"""Where a click on a Dashboard Chart should go.
+
+	Without `index`: the list behind the chart with the chart's filters. With `index` (the bar,
+	point or slice clicked): the same list narrowed to that group or that period."""
+	from frappe.desk.doctype.dashboard_chart.dashboard_chart import get as chart_get
+	from frappe.utils import add_days, get_first_day, get_quarter_start, get_year_start, getdate
+
+	doc = frappe.get_doc("Dashboard Chart", chart_name)
+	if not frappe.has_permission("Dashboard Chart", doc=doc):
+		raise frappe.PermissionError
+	doctype = doc.parent_document_type or doc.document_type
+	opts = _route_options(frappe.parse_json(doc.filters_json or "[]"), doctype)
+
+	if index is not None and doc.chart_type in ("Group By", "Sum", "Count", "Average"):
+		data = chart_get(chart=doc.as_dict(), no_cache=1) or {}
+		labels = data.get("labels") or []
+		i = int(index)
+		if 0 <= i < len(labels):
+			label = labels[i]
+			if doc.chart_type == "Group By" and doc.group_by_based_on:
+				field = doc.group_by_based_on
+				df = frappe.get_meta(doc.document_type).get_field(field)
+				value = label
+				if df and df.fieldtype == "Link":
+					target = frappe.get_meta(df.options)
+					if target.title_field and not frappe.db.exists(df.options, label):
+						value = frappe.db.get_value(df.options, {target.title_field: label}, "name") or label
+				# a group field on a child table (e.g. item on Sales Invoice Item) is filtered on the parent
+				# list as [child doctype, field] - the list view accepts that form in route_options
+				key = f"{doc.document_type}.{field}" if doc.parent_document_type else field
+				opts[key] = [["=", value]]
+			elif doc.timeseries and doc.based_on:
+				end = getdate(label)
+				start = {"Daily": end, "Weekly": add_days(end, -6), "Monthly": get_first_day(end),
+					"Quarterly": get_quarter_start(end), "Yearly": get_year_start(end)}.get(doc.time_interval, end)
+				opts[doc.based_on] = [["between", [str(start), str(end)]]]
+	return {"doctype": doctype, "route_options": opts}

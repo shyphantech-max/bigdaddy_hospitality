@@ -119,6 +119,12 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 .bd-empty { padding: 28px 0 12px; text-align: center; color: #6b6878; font-size: 13px; }
 .bd-empty b { display: block; color: #1e7a43; font-size: 14px; margin-bottom: 2px; }
 
+/* clickable */
+.bd-click { cursor: pointer; }
+.bd-click:focus-visible { outline: 2px solid #452f78; outline-offset: 2px; }
+.bd-table tr.bd-click:hover td { background: #faf9fc; }
+.bd-chart-card.bd-click:hover, .bd-kpi.bd-click:hover, .bd-panel.bd-click:hover { border-color: #452f78; }
+#page-Workspaces .widget.dashboard-widget-box[data-bd-drill] .chart-container { cursor: pointer; }
 /* operations */
 .bd-ops { margin-top: 16px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .bd-ops > .bd-card { min-width: 0; }
@@ -372,6 +378,39 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 		});
 	}
 
+	// ---------- click-through ("drill") ----------
+	function open_list(doctype, route_options) {
+		frappe.route_options = route_options || {};
+		frappe.set_route("List", doctype);
+	}
+	function drill(method, args) {
+		frappe.call({ method: "bigdaddy_hospitality.api." + method, args, type: "GET" })
+			.then((r) => r && r.message && open_list(r.message.doctype, r.message.route_options));
+	}
+	const drill_card = (name) => drill("card_drill", { card_name: name });
+	const drill_chart = (name, index) => drill("chart_drill", index === undefined || index === null
+		? { chart_name: name } : { chart_name: name, index });
+
+	// which data point (bar, line point, pie or donut slice) a click landed on, or null
+	function point_index(target) {
+		const p = target.closest("[data-point-index]");
+		if (p) return +p.getAttribute("data-point-index");
+		const slice = target.closest(".pie-path, .donut-path");
+		if (slice && slice.parentElement) {
+			const same = [...slice.parentElement.children].filter((c) => c.tagName === slice.tagName);
+			return same.indexOf(slice);
+		}
+		return null;
+	}
+	function wire_chart_card(card, chart_name) {
+		card.classList.add("bd-click");
+		card.setAttribute("title", __("Click a bar or slice to see its records, or anywhere else to open the list"));
+		card.addEventListener("click", (e) => {
+			if (e.target.closest("button, a, select, input, .dropdown, .widget-control, .chart-legend, .legend-dataset")) return;
+			drill_chart(chart_name, point_index(e.target));
+		});
+	}
+
 	function panel_head(title, extra) {
 		return `<div class="bd-panel-head"><div class="bd-panel-title">${esc(title)}</div>${extra || ""}</div>`;
 	}
@@ -397,11 +436,14 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 				panels.outlets.innerHTML = panel_head(__("Outlet performance"), seg) + (d.outlets.length ? `
 					<table class="bd-table"><thead><tr><th>${esc(__("Outlet"))}</th><th class="num">${esc(__("Bills"))}</th>
 						<th class="num">${esc(__("Sales"))}</th><th class="num">${esc(__("Avg bill"))}</th></tr></thead><tbody>
-					${d.outlets.map((o) => `<tr><td>${esc(o.outlet)}<div class="bd-bar"><i style="width:${(o.sales / max) * 100}%"></i></div></td>
+					${d.outlets.map((o) => `<tr class="bd-click" data-outlet="${esc(o.outlet)}"><td>${esc(o.outlet)}<div class="bd-bar"><i style="width:${(o.sales / max) * 100}%"></i></div></td>
 						<td class="num ${o.bills ? "" : "muted"}">${esc(format_number(o.bills, null, 0))}</td>
 						<td class="num ${o.sales ? "" : "muted"}">${esc(money(o.sales, cur))}</td>
 						<td class="num ${o.avg ? "" : "muted"}">${esc(money(o.avg, cur))}</td></tr>`).join("")}
 					</tbody></table>` : empty(__("No outlets set up yet.")));
+				panels.outlets.querySelectorAll("tr[data-outlet]").forEach((tr) => tr.addEventListener("click", () =>
+					open_list("Sales Invoice", { docstatus: 1, bd_outlet: tr.dataset.outlet,
+						posting_date: [["Timespan", d.period === "today" ? "today" : "this month"]] })));
 				panels.outlets.querySelectorAll(".bd-seg button").forEach((b) =>
 					b.addEventListener("click", () => load_operations(home, b.dataset.p)));
 			}
@@ -423,7 +465,7 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			if (d.top_items === null) panels.items.remove();
 			else {
 				panels.items.innerHTML = panel_head(__("Top selling items"), `<span class="bd-panel-sub">${esc(__("This month"))}</span>`) + (d.top_items.length
-					? `<table class="bd-table"><tbody>${d.top_items.map((i) => `<tr><td>${esc(i.item)}</td>
+					? `<table class="bd-table"><tbody>${d.top_items.map((i) => `<tr class="bd-click" data-href="/desk/item/${encodeURIComponent(i.code)}"><td>${esc(i.item)}</td>
 						<td class="num muted">${esc(format_number(i.qty, null, 0))} ${esc(__("qty"))}</td>
 						<td class="num">${esc(money(i.amount, cur))}</td></tr>`).join("")}</tbody></table>`
 					: empty(__("No sales this month yet.")));
@@ -433,11 +475,17 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			if (d.low_stock === null) panels.stock.remove();
 			else {
 				panels.stock.innerHTML = panel_head(__("Low stock alerts"), `<a class="bd-mini" href="/desk/query-report/Stock%20Balance">${esc(__("Stock balance"))}</a>`) + (d.low_stock.length
-					? `<table class="bd-table"><tbody>${d.low_stock.map((l) => `<tr><td>${esc(l.item)}<div class="bd-panel-sub">${esc(l.warehouse)}</div></td>
+					? `<table class="bd-table"><tbody>${d.low_stock.map((l) => `<tr class="bd-click" data-item="${esc(l.code)}" data-wh="${esc(l.warehouse)}"><td>${esc(l.item)}<div class="bd-panel-sub">${esc(l.warehouse)}</div></td>
 						<td class="num">${l.qty <= 0 ? `<span class="bd-pill red">${esc(__("Out of stock"))}</span>`
 							: `<span class="bd-pill orange">${esc(format_number(l.qty, null, 0))} / ${esc(format_number(l.level, null, 0))}</span>`}</td></tr>`).join("")}</tbody></table>`
 					: `<div class="bd-empty"><b>${esc(__("Stock is healthy"))}</b>${esc(__("Nothing at or below reorder level."))}</div>`);
 			}
+
+			home.querySelectorAll(".bd-op-items tr[data-href]").forEach((tr) =>
+				tr.addEventListener("click", () => frappe.set_route(tr.dataset.href.replace(/^\/desk\//, ""))));
+			home.querySelectorAll(".bd-op-stock tr[data-item]").forEach((tr) =>
+				tr.addEventListener("click", () => frappe.set_route("query-report", "Stock Balance",
+					{ item_code: tr.dataset.item, warehouse: tr.dataset.wh })));
 
 			// staff on shift
 			if (d.shifts === null) panels.shifts.remove();
@@ -500,10 +548,15 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 		frappe.call({ method: "bigdaddy_hospitality.api.home_tab", args: { tab: key }, type: "GET" }).then((r) => {
 			const d = (r && r.message) || {};
 			if (cards_el) {
-				cards_el.innerHTML = (d.cards || []).map((c) => `<div class="bd-card bd-kpi">
+				cards_el.innerHTML = (d.cards || []).map((c) => `<div class="bd-card bd-kpi bd-click" role="link" tabindex="0" data-card="${esc(c.name)}">
 					<div class="bd-kpi-label">${esc(__(c.label))}</div>
 					<div class="bd-kpi-value" style="color:${esc(c.color || "#1f1a2e")}">${esc(c.currency ? money(c.value, c.currency) : format_number(c.value, null, 0))}</div></div>`).join("");
 				if (!(d.cards || []).length) cards_el.remove();
+				cards_el.querySelectorAll("[data-card]").forEach((el) => {
+					const go = () => drill_card(el.dataset.card);
+					el.addEventListener("click", go);
+					el.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+				});
 			}
 			const charts = d.charts || [];
 			if (!charts.length) {
@@ -512,7 +565,11 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			}
 			grid.innerHTML = charts.map((c, i) => `<div class="bd-card bd-chart-card" style="grid-column: span ${Math.min(12, Math.max(3, c.col || 6))}">
 				<div class="bd-panel-title">${esc(__(c.title))}</div><div class="bd-chart" data-i="${i}"></div></div>`).join("");
-			charts.forEach((c, i) => draw_chart(grid.querySelector(`.bd-chart[data-i="${i}"]`), c));
+			charts.forEach((c, i) => {
+				const el = grid.querySelector(`.bd-chart[data-i="${i}"]`);
+				draw_chart(el, c);
+				if (c.name) wire_chart_card(el.closest(".bd-chart-card"), c.name);
+			});
 		}).catch(() => {
 			grid.innerHTML = `<div class="bd-card bd-panel bd-empty" style="grid-column: span 12">${esc(__("Could not load charts."))}</div>`;
 		});
@@ -589,6 +646,14 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 				<div class="bd-panel-total">${esc(money(total, trend.currency))}</div></div>
 			<div class="bd-chart"></div>`;
 		if (frappe.Chart) {
+			panel.classList.add("bd-click");
+			panel.addEventListener("click", (e) => {
+				const i = point_index(e.target);
+				const opts = { docstatus: 1 };
+				if (i !== null && trend.dates && trend.dates[i]) opts.posting_date = trend.dates[i];
+				else opts.posting_date = [["between", [trend.dates[0], trend.dates[trend.dates.length - 1]]]];
+				open_list("Sales Invoice", opts);
+			});
 			new frappe.Chart(panel.querySelector(".bd-chart"), {
 				type: "bar", height: 240, colors: ["#452f78"],
 				data: { labels: trend.labels, datasets: [{ name: __("Sales"), values: trend.values }] },
@@ -622,6 +687,20 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			</a></li>`).join("")}</ul>`);
 	}
 
+	const BD_DASHBOARDS = ["Management Dashboard", "Sales Dashboard", "Finance Dashboard", "Purchase Dashboard",
+		"Stores Dashboard", "Front Office Dashboard"];
+	function enhance_dashboards() {
+		let route = [];
+		try { route = (frappe.router && frappe.get_route()) || []; } catch (e) { return; } // router not ready yet
+		if (route[0] !== "Workspaces" || !BD_DASHBOARDS.includes(route[1])) return;
+		document.querySelectorAll("#page-Workspaces .widget.dashboard-widget-box:not([data-bd-drill])").forEach((w) => {
+			const title = (w.querySelector(".widget-title") || {}).textContent;
+			if (!title || !title.trim()) return;
+			w.setAttribute("data-bd-drill", "1");
+			wire_chart_card(w, "BD " + title.trim());
+		});
+	}
+
 	function ensure() {
 		if (!document.getElementById(STYLE_ID)) {
 			const s = document.createElement("style");
@@ -629,6 +708,7 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			s.textContent = CSS;
 			document.head.appendChild(s);
 		}
+		enhance_dashboards();
 		const container = document.querySelector("#page-desktop .desktop-container");
 		if (!container || !container.querySelector(".icons-container")) return;
 		if (!container.querySelector(".bd-home")) render(container);
@@ -639,11 +719,15 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 	const schedule = () => {
 		if (queued) return;
 		queued = true;
-		requestAnimationFrame(() => { queued = false; ensure(); });
+		requestAnimationFrame(() => {
+			queued = false;
+			try { ensure(); } catch (e) { console.error("bd_home", e); }
+		});
 	};
 	const start = () => {
-		ensure();
+		// observe first, so a failure while rendering can never stop later attempts
 		new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+		try { ensure(); } catch (e) { console.error("bd_home", e); }
 	};
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
 	else start();

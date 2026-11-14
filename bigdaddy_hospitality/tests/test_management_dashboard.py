@@ -44,6 +44,21 @@ class TestManagementDashboard(IntegrationTestCase):
 			self.assertTrue(ws.number_cards and ws.charts, name)
 			self.assertEqual({r.role for r in ws.roles}, {"System Manager", "Analytics"})
 
+	def test_drill_targets(self):
+		from bigdaddy_hospitality.api import card_drill, chart_drill
+
+		setup_management_dashboard()
+		card = card_drill("BD Sales This Month")
+		self.assertEqual(card["doctype"], "Sales Invoice")
+		self.assertEqual(card["route_options"]["posting_date"], [["Timespan", "this month"]])
+
+		whole = chart_drill("BD Purchase Orders by Status")
+		self.assertEqual(whole["doctype"], "Purchase Order")
+		self.assertNotIn("status", whole["route_options"])
+		if frappe.db.count("Purchase Order", {"docstatus": 1}):
+			one = chart_drill("BD Purchase Orders by Status", 0)
+			self.assertEqual(len(one["route_options"]["status"]), 1)  # narrowed to the clicked slice
+
 	def test_sales_card_follows_new_data(self):
 		setup_management_dashboard()
 		card = frappe.get_doc("Number Card", "BD Sales This Month")
