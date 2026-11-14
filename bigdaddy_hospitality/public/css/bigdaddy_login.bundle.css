@@ -163,9 +163,9 @@ body[data-path="login"] .form-signin::after {
 		position: fixed;
 		left: 8%;
 		top: 50%;
-		width: 34vw;
-		max-width: 440px;
-		height: 50vh;
+		width: 28vw;
+		max-width: 340px;
+		height: 38vh;
 		transform: translateY(-62%);
 		background: url("/assets/bigdaddy_hospitality/images/bd-logo-stacked.png") center bottom / contain no-repeat;
 		filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.5));
@@ -176,13 +176,13 @@ body[data-path="login"] .form-signin::after {
 		white-space: pre;
 		position: fixed;
 		left: 8%;
-		/* logo box ends at 50% + 19vh (height 50vh shifted up 62%) */
-		top: calc(50% + 19vh + 22px);
-		width: 34vw;
-		max-width: 440px;
+		/* logo box ends at 50% + 14.44vh (height 38vh shifted up 62%) */
+		top: calc(50% + 14.5vh + 20px);
+		width: 28vw;
+		max-width: 340px;
 		text-align: center;
 		color: #f3e7c0;
-		font-size: 22px;
+		font-size: 18px;
 		line-height: 1.9;
 		font-weight: 300;
 		letter-spacing: 0.04em;
