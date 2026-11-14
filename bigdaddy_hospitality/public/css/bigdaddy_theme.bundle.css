@@ -221,3 +221,151 @@ input[type="checkbox"]:checked {
 #page-Workspaces .custom-block-widget-box .widget-head {
 	display: none !important;
 }
+
+/* =====================================================================
+ * App launcher (/desk after login): welcome heading + app cards
+ * ===================================================================== */
+#page-desktop .layout-main-section,
+#page-desktop .layout-main-section-wrapper,
+#page-desktop .desktop-container {
+	background: #f6f5f9 !important;
+}
+#page-desktop .desktop-container {
+	display: block !important;
+	min-height: calc(100vh - 60px);
+	padding: 56px 32px 64px !important;
+}
+#page-desktop .desktop-container::before {
+	content: "Welcome to Big Daddy ERP";
+	display: block;
+	max-width: 960px;
+	margin: 0 auto 6px;
+	color: #1f1a2e;
+	font-size: 26px;
+	font-weight: 700;
+	letter-spacing: -0.015em;
+}
+#page-desktop .icons-container {
+	display: block !important;
+	width: 100% !important;
+	max-width: 960px;
+	margin: 0 auto !important;
+	padding: 0 !important;
+}
+#page-desktop .icons-container::before {
+	content: "Choose where you want to work today.";
+	display: block;
+	margin-bottom: 28px;
+	color: #6b6878;
+	font-size: 15px;
+}
+#page-desktop .icons {
+	display: grid !important;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 20px !important;
+	justify-content: stretch !important;
+	align-items: stretch !important;
+	width: 100% !important;
+	padding: 0 !important;
+}
+#page-desktop .desktop-icon {
+	position: relative;
+	display: flex !important;
+	flex-direction: column;
+	align-items: flex-start !important;
+	gap: 16px;
+	min-width: 0 !important;
+	width: auto !important;
+	height: auto !important;
+	margin: 0 !important;
+	padding: 24px !important;
+	background: #fff;
+	border: 1px solid #e9e7f0;
+	border-radius: 14px;
+	box-shadow: none !important;
+	transition: border-color 0.15s ease;
+	cursor: pointer;
+}
+#page-desktop .desktop-icon:hover,
+#page-desktop .desktop-icon:focus-within {
+	border-color: var(--bd-purple);
+	box-shadow: none !important;
+	transform: none !important;
+}
+/* whole card clickable: stretch the title link over the card */
+#page-desktop .desktop-icon .icon-title::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: 14px;
+}
+#page-desktop .desktop-icon .icon-container,
+#page-desktop .desktop-icon .icon-link > div {
+	width: 56px !important;
+	height: 56px !important;
+	border-radius: 12px !important;
+	box-shadow: none !important;
+}
+#page-desktop .desktop-icon .app-icon {
+	width: 56px !important;
+	height: 56px !important;
+	object-fit: contain;
+}
+#page-desktop .desktop-icon .icon-caption {
+	display: flex !important;
+	flex-direction: column;
+	align-items: flex-start !important;
+	gap: 6px;
+	text-align: left !important;
+	width: 100%;
+	height: auto !important;
+	max-height: none !important;
+	overflow: visible !important;
+	white-space: normal !important;
+	min-width: 0 !important;
+}
+#page-desktop .desktop-icon .icon-title {
+	color: #1f1a2e !important;
+	font-size: 17px !important;
+	font-weight: 600 !important;
+	text-decoration: none !important;
+	white-space: normal !important;
+	display: block !important;
+	max-width: none !important;
+	height: auto !important;
+	line-height: 1.3 !important;
+	overflow: visible !important;
+}
+#page-desktop .desktop-icon .icon-caption::after {
+	display: block;
+	color: #6b6878;
+	font-size: 13px;
+	line-height: 1.5;
+}
+#page-desktop .desktop-icon .icon-subtitle {
+	position: relative;
+	z-index: 1;
+	color: var(--bd-purple) !important;
+	font-size: 12px !important;
+	font-weight: 500;
+}
+/* what each app is for; Big Daddy first */
+#page-desktop .desktop-icon:has(a[href="/desk/guest-pass"]) {
+	order: -1;
+}
+#page-desktop .desktop-icon:has(a[href="/desk/guest-pass"]) .icon-caption::after {
+	content: "Guest passes, outlets, POS, indents and the management dashboards";
+}
+#page-desktop .desktop-icon:has(a[href="/desk/setup/home"]) .icon-caption::after {
+	content: "Accounts, buying, stock, selling and all standard ERP modules";
+}
+#page-desktop .desktop-icon:has(a[href="/desk/build"]) .icon-caption::after {
+	content: "Users, roles, settings and system customisation";
+}
+#page-desktop,
+#page-desktop .page-body,
+#page-desktop .page-wrapper,
+#page-desktop .page-content {
+	background: #f6f5f9 !important;
+	min-height: calc(100vh - 48px);
+}
