@@ -1,9 +1,11 @@
+import json
+
 import frappe
 from frappe.desk.doctype.dashboard_chart.dashboard_chart import get as get_chart
 from frappe.desk.doctype.number_card.number_card import get_result
 from frappe.tests import IntegrationTestCase
 
-from bigdaddy_hospitality.setup.dashboard import WORKSPACE, setup_management_dashboard
+from bigdaddy_hospitality.setup.dashboard import DASHBOARDS, TABS_BLOCK, WORKSPACE, setup_management_dashboard
 
 
 class TestManagementDashboard(IntegrationTestCase):
@@ -28,6 +30,19 @@ class TestManagementDashboard(IntegrationTestCase):
 			name = block["data"].get("number_card_name") or block["data"].get("chart_name")
 			if name:
 				self.assertIn(name, labels)
+
+	def test_every_tab_is_a_dashboard_with_the_tab_bar(self):
+		out = setup_management_dashboard()
+		self.assertEqual(len(out["dashboards"]), len(DASHBOARDS))
+		self.assertTrue(frappe.db.exists("Custom HTML Block", TABS_BLOCK))
+		script = frappe.db.get_value("Custom HTML Block", TABS_BLOCK, "script")
+		for name, tab, _section, _reports in DASHBOARDS:
+			ws = frappe.get_doc("Workspace", name)
+			self.assertIn(name, script)
+			content = json.loads(ws.content)
+			self.assertEqual(content[0]["type"], "custom_block")  # tab bar sits on top
+			self.assertTrue(ws.number_cards and ws.charts, name)
+			self.assertEqual({r.role for r in ws.roles}, {"System Manager", "Analytics"})
 
 	def test_sales_card_follows_new_data(self):
 		setup_management_dashboard()

@@ -231,11 +231,6 @@ def _sections(vat_account):
 	]
 
 
-REPORTS = ["BD Outlet Sales and Collection", "BD Night Audit", "BD Indent Register", "BD Stock Movement",
-	"BD GRN Register", "Accounts Receivable", "Accounts Payable", "Stock Balance", "Purchase Order Analysis",
-	"Sales Payment Summary", "General Ledger", "Profit and Loss Statement"]
-
-
 def _upsert(doctype, name, values, force):
 	if frappe.db.exists(doctype, name):
 		if not force:
@@ -295,10 +290,11 @@ def setup_management_dashboard(company: str | None = None, force: bool = False) 
 		all_cards += card_names
 		all_charts += [n for n, _ in chart_cols]
 
-	ws = _upsert_workspace(layout, all_cards, all_charts, force)
+	_upsert_tabs_block(force)
+	dashboards = [_upsert_workspace(name, content, force) for name, content in _dashboards(layout)]
 	sync_sidebar()
 	frappe.db.commit()
-	return {"workspace": ws, "number_cards": all_cards, "charts": all_charts}
+	return {"workspace": WORKSPACE, "dashboards": dashboards, "number_cards": all_cards, "charts": all_charts}
 
 
 def _label(name):
@@ -310,44 +306,137 @@ def _header(text):
 	return {"type": "header", "data": {"text": f'<span class="h4"><b>{text}</b></span>', "col": 12}}
 
 
-def _layout(layout, reports):
-	blocks = []
-	for title, cards, charts in layout:
-		if not cards and not charts:
-			continue
-		blocks.append(_header(title))
-		blocks += [{"type": "number_card", "data": {"number_card_name": _label(c), "col": 3}} for c in cards]
-		blocks += [{"type": "chart", "data": {"chart_name": _label(n), "col": col}} for n, col in charts]
-	if reports:
+# One page per tab. "Overview" is the Management Dashboard itself (the sidebar link); the others
+# reuse the same live cards and charts, one department each.
+DASHBOARDS = [
+	# workspace name, tab label, section title (None = overview), report shortcuts
+	(WORKSPACE, "Overview", None, ["BD Outlet Sales and Collection", "BD Night Audit", "BD Indent Register",
+		"BD Stock Movement", "BD GRN Register", "Accounts Receivable", "Accounts Payable", "Stock Balance"]),
+	("Sales Dashboard", "Sales & Outlets", "Sales & Outlets",
+		["BD Outlet Sales and Collection", "BD Night Audit", "Sales Payment Summary", "Sales Register"]),
+	("Finance Dashboard", "Finance", "Finance",
+		["Accounts Receivable", "Accounts Payable", "General Ledger", "Profit and Loss Statement"]),
+	("Purchase Dashboard", "Purchasing", "Purchasing",
+		["BD GRN Register", "Purchase Order Analysis", "Requested Items To Order and Receive", "Purchase Register"]),
+	("Stores Dashboard", "Stores & Indents", "Stores & Indents",
+		["BD Indent Register", "BD Stock Movement", "Stock Balance", "Stock Ledger"]),
+	("Front Office Dashboard", "Front Office", "Front Office & Guest Passes", []),
+]
+OVERVIEW_CARDS = ["BD Sales Today", "BD Sales This Month", "BD Receivables", "BD Payables",
+	"BD Purchases This Month", "BD Stock Value", "BD Open Indents", "BD Guest Passes Today"]
+OVERVIEW_CHARTS = [("BD Daily Sales", 12), ("BD Sales by Outlet", 6), ("BD Collections by Payment Mode", 6),
+	("BD Monthly Purchases", 6), ("BD Stock Value by Location", 6), ("BD Daily Guest Pass Revenue", 12)]
+TABS_BLOCK = "BD Dashboard Tabs"
+
+
+def _dashboards(layout):
+	"""Yield (workspace name, content dict) for every tab."""
+	sections = {title: (cards, charts) for title, cards, charts in layout}
+	every_card = {c for cards, _ in sections.values() for c in cards}
+	every_chart = {n for _, charts in sections.values() for n, _ in charts}
+	for name, _tab, section, reports in DASHBOARDS:
+		if section is None:
+			groups = [("Key figures", [c for c in OVERVIEW_CARDS if c in every_card],
+				[(n, col) for n, col in OVERVIEW_CHARTS if n in every_chart])]
+		else:
+			cards, charts = sections.get(section, ([], []))
+			groups = [("Key figures", cards, charts)]
+		yield name, {"groups": groups, "reports": [r for r in reports if frappe.db.exists("Report", r)]}
+
+
+def _block(kind, key, name, col):
+	return {"type": kind, "data": {key: _label(name), "col": col}}
+
+
+def _layout(content):
+	blocks = [{"type": "custom_block", "data": {"custom_block_name": _label(TABS_BLOCK), "col": 12}}]
+	for title, cards, charts in content["groups"]:
+		blocks += [_block("number_card", "number_card_name", c, 3) for c in cards]
+		blocks += [_block("chart", "chart_name", n, col) for n, col in charts]
+	if content["reports"]:
 		blocks.append(_header("Reports"))
-		blocks += [{"type": "shortcut", "data": {"shortcut_name": r, "col": 3}} for r in reports]
+		blocks += [{"type": "shortcut", "data": {"shortcut_name": r, "col": 3}} for r in content["reports"]]
 	for i, b in enumerate(blocks):
 		b["id"] = f"bdmgmt{i:03d}"
 	return blocks
 
 
-def _upsert_workspace(layout, cards, charts, force):
-	if frappe.db.exists("Workspace", WORKSPACE) and not force:
-		return WORKSPACE
-	reports = [r for r in REPORTS if frappe.db.exists("Report", r)]
+def _upsert_workspace(name, content, force):
+	if frappe.db.exists("Workspace", name) and not force:
+		return name
+	cards = [c for _, cs, _ in content["groups"] for c in cs]
+	charts = [n for _, _, chs in content["groups"] for n, _ in chs]
 	values = dict(
-		label=WORKSPACE, title=WORKSPACE, public=1, module=MODULE, icon="chart", type="Workspace",
-		sequence_id=0.5, content=json.dumps(_layout(layout, reports)),
+		label=name, title=name, public=1, module=MODULE, icon="chart", type="Workspace",
+		sequence_id=0.5, content=json.dumps(_layout(content)),
 		number_cards=[{"number_card_name": c, "label": _label(c)} for c in cards],
 		charts=[{"chart_name": c, "label": _label(c)} for c in charts],
+		custom_blocks=[{"custom_block_name": TABS_BLOCK, "label": _label(TABS_BLOCK)}],
 		shortcuts=[{"type": "Report", "link_to": r, "label": r, "report_ref_doctype":
-			frappe.db.get_value("Report", r, "ref_doctype")} for r in reports],
+			frappe.db.get_value("Report", r, "ref_doctype")} for r in content["reports"]],
 		roles=[{"role": r} for r in WORKSPACE_ROLES],
 	)
-	if frappe.db.exists("Workspace", WORKSPACE):
-		doc = frappe.get_doc("Workspace", WORKSPACE)
-		for table in ("number_cards", "charts", "shortcuts", "roles"):
+	if frappe.db.exists("Workspace", name):
+		doc = frappe.get_doc("Workspace", name)
+		for table in ("number_cards", "charts", "custom_blocks", "shortcuts", "roles"):
 			doc.set(table, [])
 		doc.update(values)
 		doc.save(ignore_permissions=True)
 	else:
 		doc = frappe.get_doc({"doctype": "Workspace", **values})
 		doc.insert(ignore_permissions=True)
+	return doc.name
+
+
+TABS_HTML = '<nav class="bd-tabs" aria-label="Dashboards"></nav>'
+
+TABS_CSS = """
+:host { display: block; }
+.bd-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.bd-tab { appearance: none; border: 1px solid transparent; background: transparent; color: #4a4658;
+	font: 500 14px/1 Inter, system-ui, -apple-system, sans-serif; padding: 10px 16px; border-radius: 8px;
+	cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.bd-tab:hover { border-color: #452f78; color: #1f1a2e; }
+.bd-tab.active, .bd-tab.active:hover { background: #452f78; border-color: #452f78; color: #fff; font-weight: 600; }
+.bd-tab:focus-visible { outline: 2px solid #a24eea; outline-offset: 2px; }
+"""
+
+
+def _tabs_script():
+	tabs = json.dumps([[name, tab] for name, tab, _, _ in DASHBOARDS])
+	return """
+const TABS = %s;
+const nav = root_element.querySelector(".bd-tabs");
+const render = () => {
+	const current = (frappe.get_route() || [])[1];
+	nav.innerHTML = "";
+	for (const [name, label] of TABS) {
+		const slug = frappe.router.slug(name);
+		// only the dashboards this user may open (frappe.workspaces is already permission-filtered)
+		if (frappe.workspaces && !frappe.workspaces[slug]) continue;
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "bd-tab" + (name === current ? " active" : "");
+		b.textContent = __(label);
+		if (name === current) b.setAttribute("aria-current", "page");
+		b.addEventListener("click", () => { if (name !== current) frappe.set_route(slug); });
+		nav.appendChild(b);
+	}
+};
+render();
+""" % tabs
+
+
+def _upsert_tabs_block(force):
+	values = dict(html=TABS_HTML, style=TABS_CSS, script=_tabs_script(), private=0)
+	if frappe.db.exists("Custom HTML Block", TABS_BLOCK):
+		if force:
+			doc = frappe.get_doc("Custom HTML Block", TABS_BLOCK)
+			doc.update(values)
+			doc.save(ignore_permissions=True)
+		return TABS_BLOCK
+	doc = frappe.get_doc({"doctype": "Custom HTML Block", "name": TABS_BLOCK, **values})
+	doc.insert(ignore_permissions=True, set_name=TABS_BLOCK)
 	return doc.name
 
 

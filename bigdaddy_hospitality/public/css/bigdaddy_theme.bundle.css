@@ -155,10 +155,13 @@ input[type="checkbox"]:checked {
 	border-radius: 12px !important;
 	box-shadow: none !important;
 }
-/* no hover effect: cards stay flat */
+/* hover: the border turns brand purple; no shadow, no movement */
+#page-Workspaces .widget {
+	transition: border-color 0.15s ease;
+}
 #page-Workspaces .widget:hover,
 #page-Workspaces .widget:focus-within {
-	border-color: #e9e7f0 !important;
+	border-color: var(--bd-purple) !important;
 	box-shadow: none !important;
 	transform: none !important;
 }
@@ -204,4 +207,17 @@ input[type="checkbox"]:checked {
 #page-Workspaces .shortcut-widget-box .widget-title {
 	color: var(--bd-purple) !important;
 	font-weight: 600 !important;
+}
+
+/* dashboard tab bar: one plain card; only the tabs inside react to hover */
+#page-Workspaces .custom-block-widget-box {
+	padding: 6px !important;
+	min-height: 0 !important;
+}
+#page-Workspaces .custom-block-widget-box:hover,
+#page-Workspaces .custom-block-widget-box:focus-within {
+	border-color: #e9e7f0 !important;
+}
+#page-Workspaces .custom-block-widget-box .widget-head {
+	display: none !important;
 }
