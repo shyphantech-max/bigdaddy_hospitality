@@ -1,206 +1,359 @@
-// Big Daddy home screen (the app launcher at /desk after login).
-// Full-width layout: branded welcome banner, today's live figures, a 7-day sales chart, a
-// "needs your attention" list, quick actions and the app cards. All data comes from
-// bigdaddy_hospitality.api.home_summary, evaluated with the signed-in user's permissions.
-// Shipped as a plain static file with its own styles, so it needs no asset build.
+// Big Daddy home screen (the app launcher at /desk after login), enterprise layout.
+//   top bar   : app switcher (Big Daddy / ERPNext / Framework), built from Frappe's own app tiles
+//   header    : greeting, date and role, Management Dashboard + Create menu
+//   KPI strip : today / this month with comparison to yesterday / last month
+//   body      : 14-day sales trend and department modules | needs your attention, recent activity
+// All data comes from bigdaddy_hospitality.api.home_summary, evaluated with the signed-in user's
+// permissions; links and actions are filtered by what the user may read or create.
+// Plain static file with its own styles, so it needs no asset build.
 (function () {
 	const STYLE_ID = "bd-home-style";
-	const EMBLEM = "/assets/bigdaddy_hospitality/images/bd-emblem.png";
 
 	const CSS = `
-/* the launcher's sticky top bar is transparent by default, so content showed through it on scroll */
-#page-desktop .desktop-navbar { background: #fff !important; border-bottom: 1px solid #e9e7f0; }
+#page-desktop .desktop-navbar { background: #fff !important; border-bottom: 1px solid #e6e4ec; }
 #page-desktop .desktop-container::before,
 #page-desktop .icons-container::before { content: none !important; display: none !important; }
 #page-desktop .desktop-container { padding: 24px 32px 48px !important; }
-#page-desktop .icons-container { max-width: none !important; width: 100% !important; }
-#page-desktop .icons { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important; }
-.bd-home { width: 100%; margin: 0 0 4px; }
-.bd-hero {
-	position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between;
-	gap: 24px; padding: 30px 36px; border-radius: 18px; color: #fff;
-	background:
-		radial-gradient(ellipse at 88% 0%, rgba(211,173,60,.30) 0%, rgba(211,173,60,0) 45%),
-		radial-gradient(ellipse at 0% 100%, rgba(162,78,234,.35) 0%, rgba(162,78,234,0) 50%),
-		linear-gradient(120deg, #1d1430 0%, #33235c 55%, #452f78 100%);
-}
-.bd-hero-text { min-width: 0; }
-.bd-hero-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #e9cf7c; }
-.bd-hero h1 { margin: 8px 0 6px; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; color: #fff; }
-.bd-hero p { margin: 0; font-size: 15px; color: rgba(255,255,255,.78); }
-.bd-hero-cta { margin-top: 18px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px;
-	border-radius: 10px; border: 1px solid rgba(233,207,124,.55); background: rgba(255,255,255,.08); color: #fff;
-	font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
-.bd-hero-cta:hover, .bd-hero-cta:focus-visible { background: rgba(255,255,255,.16); border-color: #e9cf7c; }
-.bd-hero-emblem { width: 132px; height: 132px; flex: none;
-	background: url(${EMBLEM}) center / contain no-repeat; filter: drop-shadow(0 8px 24px rgba(0,0,0,.35)); }
-.bd-section-title { margin: 26px 0 12px; font-size: 13px; font-weight: 600; letter-spacing: .08em;
-	text-transform: uppercase; color: #6b6878; }
-.bd-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.bd-card { background: #fff; border: 1px solid #e9e7f0; border-radius: 14px; transition: border-color .15s ease; }
+/* the app tiles move into the top bar */
+#page-desktop .desktop-container .icons-container { display: none !important; }
+
+.bd-appnav { display: flex; align-items: center; gap: 4px; margin-left: 16px; margin-right: auto; padding: 3px; border: 1px solid #e6e4ec;
+	border-radius: 10px; background: #f7f6fa; }
+.bd-appnav a { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 7px;
+	color: #3d3a4a; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
+	border: 1px solid transparent; transition: border-color .15s ease, background .15s ease; }
+.bd-appnav a:hover, .bd-appnav a:focus-visible { border-color: #452f78; background: #fff; text-decoration: none; color: #1f1a2e; }
+.bd-appnav img { width: 18px; height: 18px; object-fit: contain; border-radius: 4px; }
+@media (max-width: 1000px) { .bd-appnav span { display: none; } }
+
+.bd-home { width: 100%; color: #1f1a2e; }
+/* lucide icons are outlines: stroke, not fill */
+.bd-ico svg, .bd-btn svg, .bd-menu svg, .bd-appnav svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#page-desktop .desktop-navbar .search-widget-wrapper { margin-right: 16px; }
+.bd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bd-head h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; color: #1f1a2e; }
+.bd-head-sub { margin-top: 4px; font-size: 13px; color: #6b6878; }
+.bd-head-actions { display: flex; gap: 8px; position: relative; }
+.bd-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px;
+	border: 1px solid #dcd9e4; background: #fff; color: #1f1a2e; font-size: 13px; font-weight: 600; cursor: pointer;
+	transition: border-color .15s ease, background .15s ease; }
+.bd-btn:hover, .bd-btn:focus-visible { border-color: #452f78; }
+.bd-btn.primary { background: #452f78; border-color: #452f78; color: #fff; }
+.bd-btn.primary:hover { background: #3a2766; }
+.bd-btn svg { width: 16px; height: 16px; }
+.bd-menu { position: absolute; right: 0; top: 42px; z-index: 20; min-width: 240px; padding: 6px; background: #fff;
+	border: 1px solid #e6e4ec; border-radius: 10px; box-shadow: 0 12px 32px rgba(17,13,27,.12); display: none; }
+.bd-menu.open { display: block; }
+.bd-menu button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 10px; border: 0; background: none;
+	border-radius: 6px; color: #1f1a2e; font-size: 13px; text-align: left; cursor: pointer; }
+.bd-menu button:hover, .bd-menu button:focus-visible { background: #f4f2f8; }
+.bd-menu svg { width: 16px; height: 16px; color: #452f78; }
+
+.bd-kpis { margin-top: 20px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.bd-card { background: #fff; border: 1px solid #e6e4ec; border-radius: 12px; transition: border-color .15s ease; }
 a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoration: none; }
-.bd-figure { display: block; padding: 18px 20px; color: inherit; text-decoration: none; }
-.bd-figure-label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6b6878; }
-.bd-figure-value { margin-top: 8px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; line-height: 1.15; }
-.bd-figure.is-loading .bd-figure-value { width: 60%; height: 26px; border-radius: 6px; background: #efedf4; }
-.bd-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
-.bd-panel { padding: 20px 22px; min-height: 300px; display: flex; flex-direction: column; min-width: 0; }
-.bd-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.bd-panel-title { font-size: 15px; font-weight: 600; color: #1f1a2e; }
-.bd-panel-sub { font-size: 12px; color: #9a97a6; }
-.bd-panel-total { font-size: 22px; font-weight: 700; color: #452f78; margin-top: 6px; }
-.bd-chart { flex: 1; margin: 8px -8px 0; min-height: 220px; overflow: hidden; }
-.bd-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.bd-list a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px;
-	border: 1px solid #efedf4; border-radius: 10px; color: #1f1a2e; font-size: 14px; text-decoration: none;
-	transition: border-color .15s ease; }
-.bd-list a:hover, .bd-list a:focus-visible { border-color: #452f78; text-decoration: none; }
+.bd-kpi { display: block; padding: 16px; color: inherit; text-decoration: none; min-width: 0; }
+.bd-kpi-top { display: flex; align-items: center; gap: 10px; }
+.bd-ico { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px;
+	background: #f1edf9; color: #452f78; }
+.bd-ico svg { width: 17px; height: 17px; }
+.bd-kpi-label { font-size: 12px; font-weight: 600; color: #6b6878; text-transform: uppercase; letter-spacing: .04em;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-kpi-value { margin-top: 12px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap;
+	overflow: hidden; text-overflow: ellipsis; }
+.bd-kpi-delta { margin-top: 6px; font-size: 12px; color: #8a8796; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-kpi-delta .up { color: #1e8449; font-weight: 600; }
+.bd-kpi-delta .down { color: #c0392b; font-weight: 600; }
+.bd-kpi.is-loading .bd-kpi-value { height: 22px; width: 70%; border-radius: 6px; background: #efedf4; }
+
+.bd-body { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+.bd-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bd-panel { padding: 18px 20px; min-width: 0; }
+.bd-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bd-panel-title { font-size: 14px; font-weight: 600; color: #1f1a2e; }
+.bd-panel-sub { font-size: 12px; color: #8a8796; }
+.bd-panel-total { margin-top: 4px; font-size: 20px; font-weight: 700; color: #452f78; }
+.bd-chart { margin: 4px -8px 0; min-height: 240px; overflow: hidden; }
+.bd-modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.bd-module { padding: 16px 18px; }
+.bd-module-head { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.bd-module ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.bd-module a { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; margin: 0 -8px;
+	border-radius: 6px; color: #3d3a4a; font-size: 13px; text-decoration: none; }
+.bd-module a:hover, .bd-module a:focus-visible { background: #f4f2f8; color: #452f78; text-decoration: none; }
+.bd-module a .tag { font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #a19eae; }
+.bd-rows { list-style: none; margin: 10px 0 0; padding: 0; }
+.bd-rows li + li { border-top: 1px solid #f0eef4; }
+.bd-rows a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0;
+	color: #1f1a2e; font-size: 13px; text-decoration: none; }
+.bd-rows a:hover .bd-row-main, .bd-rows a:focus-visible .bd-row-main { color: #452f78; }
+.bd-row-main { min-width: 0; }
+.bd-row-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-row-sub { margin-top: 2px; font-size: 12px; color: #8a8796; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bd-count { min-width: 28px; padding: 2px 8px; border-radius: 999px; background: #f1edf9; color: #452f78;
-	font-size: 13px; font-weight: 700; text-align: center; }
-.bd-empty { flex: 1; display: grid; place-items: center; text-align: center; color: #6b6878; font-size: 14px; }
-.bd-empty b { display: block; color: #1e8449; font-size: 16px; margin-bottom: 4px; }
-.bd-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.bd-action { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; background: #fff;
-	border: 1px solid #e9e7f0; border-radius: 10px; color: #1f1a2e; font-size: 14px; font-weight: 500;
-	cursor: pointer; transition: border-color .15s ease, color .15s ease; }
-.bd-action:hover, .bd-action:focus-visible { border-color: #452f78; color: #452f78; }
-.bd-plus { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
-	background: #f1edf9; color: #452f78; font-weight: 700; font-size: 15px; line-height: 1; }
-@media (max-width: 1100px) { .bd-split { grid-template-columns: 1fr; } }
-@media (max-width: 900px) { .bd-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	font-size: 12px; font-weight: 700; text-align: center; }
+.bd-badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.bd-badge.green { background: #e8f5ec; color: #1e7a43; }
+.bd-badge.orange { background: #fdf1e3; color: #b25e09; }
+.bd-badge.red { background: #fdecea; color: #b42318; }
+.bd-badge.grey { background: #f1f0f4; color: #5f5c6b; }
+.bd-badge.blue { background: #e8f1fb; color: #1d5fa0; }
+.bd-empty { padding: 28px 0 12px; text-align: center; color: #6b6878; font-size: 13px; }
+.bd-empty b { display: block; color: #1e7a43; font-size: 14px; margin-bottom: 2px; }
+
+@media (max-width: 1400px) { .bd-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1200px) { .bd-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .bd-body { grid-template-columns: 1fr; } }
 @media (max-width: 700px) {
 	#page-desktop .desktop-container { padding: 16px !important; }
-	.bd-hero { padding: 22px; }
-	.bd-hero h1 { font-size: 24px; }
-	.bd-hero-emblem { width: 72px; height: 72px; }
+	.bd-kpis, .bd-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 `;
 
 	const esc = (s) => frappe.utils.escape_html(String(s ?? ""));
+	const icon = (name) => `<svg aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
 	const money = (v, cur) => format_currency(v, cur || "INR", 0);
+	const can_read = (dt) => frappe.model && frappe.model.can_read && frappe.model.can_read(dt);
+	const can_create = (dt) => frappe.model && frappe.model.can_create && frappe.model.can_create(dt);
+	const list_url = (dt, query) => "/desk/" + frappe.router.slug(dt) + (query ? "?" + query : "");
+	const report_url = (r) => "/desk/query-report/" + encodeURIComponent(r);
+
+	// department modules: [label, url, doctype that must be readable, tag]
+	const MODULES = [
+		{ title: __("Sales & POS"), icon: "store", links: [
+			[__("Sales Invoices"), list_url("Sales Invoice"), "Sales Invoice"],
+			[__("Point of Sale"), "/desk/point-of-sale", "POS Profile"],
+			[__("Customers"), list_url("Customer"), "Customer"],
+			[__("Outlet Sales & Collection"), report_url("BD Outlet Sales and Collection"), "Sales Invoice", "report"],
+			[__("Night Audit"), report_url("BD Night Audit"), "Sales Invoice", "report"],
+		] },
+		{ title: __("Front Office"), icon: "ticket", links: [
+			[__("Guest Passes"), list_url("Guest Pass"), "Guest Pass"],
+			[__("Package Redemptions"), list_url("Package Redemption"), "Package Redemption"],
+			[__("Package Plans"), list_url("Package Plan"), "Package Plan"],
+			[__("Outlets"), list_url("Outlet"), "Outlet"],
+		] },
+		{ title: __("Purchasing"), icon: "shopping-cart", links: [
+			[__("Purchase Requisitions"), list_url("Material Request", "material_request_type=Purchase"), "Material Request"],
+			[__("Purchase Orders"), list_url("Purchase Order"), "Purchase Order"],
+			[__("Goods Receipts (GRN)"), list_url("Purchase Receipt"), "Purchase Receipt"],
+			[__("Suppliers"), list_url("Supplier"), "Supplier"],
+			[__("GRN Register"), report_url("BD GRN Register"), "Purchase Receipt", "report"],
+		] },
+		{ title: __("Stores & Inventory"), icon: "warehouse", links: [
+			[__("Material Indents"), list_url("Material Request", "material_request_type=Material%20Transfer"), "Material Request"],
+			[__("Issue Vouchers"), list_url("Stock Entry"), "Stock Entry"],
+			[__("Items"), list_url("Item"), "Item"],
+			[__("Stock Balance"), report_url("Stock Balance"), "Bin", "report"],
+			[__("Indent Register"), report_url("BD Indent Register"), "Material Request", "report"],
+		] },
+		{ title: __("Finance"), icon: "landmark", links: [
+			[__("Payment Entries"), list_url("Payment Entry"), "Payment Entry"],
+			[__("Journal Entries"), list_url("Journal Entry"), "Journal Entry"],
+			[__("Accounts Receivable"), report_url("Accounts Receivable"), "Sales Invoice", "report"],
+			[__("Accounts Payable"), report_url("Accounts Payable"), "Purchase Invoice", "report"],
+			[__("General Ledger"), report_url("General Ledger"), "GL Entry", "report"],
+		] },
+		{ title: __("Administration"), icon: "shield-check", links: [
+			[__("Users"), list_url("User"), "User"],
+			[__("Role Profiles"), list_url("Role Profile"), "Role Profile"],
+			[__("Employees"), list_url("Employee"), "Employee"],
+			[__("System Settings"), "/desk/system-settings", "System Settings"],
+		] },
+	];
+
+	function create_actions() {
+		const list = [];
+		if (can_create("Guest Pass")) list.push(["ticket", __("Guest Pass"), () => frappe.new_doc("Guest Pass")]);
+		if (can_create("Sales Invoice")) list.push(["receipt-text", __("Sales Invoice"), () => frappe.new_doc("Sales Invoice")]);
+		if (can_create("Material Request")) {
+			list.push(["clipboard-list", __("Purchase Requisition"),
+				() => frappe.new_doc("Material Request", { material_request_type: "Purchase" })]);
+			list.push(["clipboard-check", __("Material Indent"),
+				() => frappe.new_doc("Material Request", { material_request_type: "Material Transfer" })]);
+		}
+		if (can_create("Stock Entry")) list.push(["package", __("Issue Voucher"),
+			() => frappe.new_doc("Stock Entry", { stock_entry_type: "Material Transfer" })]);
+		if (can_create("Purchase Receipt")) list.push(["truck", __("Goods Receipt"), () => frappe.new_doc("Purchase Receipt")]);
+		if (can_create("Payment Entry")) list.push(["wallet", __("Payment Entry"), () => frappe.new_doc("Payment Entry")]);
+		if (can_create("Customer")) list.push(["users", __("Customer"), () => frappe.new_doc("Customer")]);
+		return list;
+	}
 
 	function greeting() {
 		const h = new Date().getHours();
 		return h < 12 ? __("Good morning") : h < 17 ? __("Good afternoon") : __("Good evening");
 	}
 
-	function quick_actions() {
-		const can = (dt) => frappe.model && frappe.model.can_create && frappe.model.can_create(dt);
-		const list = [];
-		if (can("Guest Pass")) list.push({ label: __("New Guest Pass"), go: () => frappe.new_doc("Guest Pass") });
-		if (can("Material Request")) {
-			list.push({ label: __("New Purchase Requisition"),
-				go: () => frappe.new_doc("Material Request", { material_request_type: "Purchase" }) });
-			list.push({ label: __("New Material Indent"),
-				go: () => frappe.new_doc("Material Request", { material_request_type: "Material Transfer" }) });
-		}
-		if (can("Stock Entry")) list.push({ label: __("New Issue Voucher"),
-			go: () => frappe.new_doc("Stock Entry", { stock_entry_type: "Material Transfer" }) });
-		if (can("Purchase Receipt")) list.push({ label: __("New Goods Receipt"), go: () => frappe.new_doc("Purchase Receipt") });
-		if (can("Sales Invoice")) list.push({ label: __("New Sales Invoice"), go: () => frappe.new_doc("Sales Invoice") });
-		if (can("Customer")) list.push({ label: __("New Customer"), go: () => frappe.new_doc("Customer") });
-		return list;
+	function status_colour(s) {
+		s = (s || "").toLowerCase();
+		if (/cancel|expired|overdue|unpaid|reject/.test(s)) return "red";
+		if (/draft/.test(s)) return "grey";
+		if (/paid|completed|received|submitted|checked in|issued|approved|transferred|delivered/.test(s) && !/partly|partial/.test(s)) return "green";
+		if (/to bill|to receive|pending|partial|partly|open|ordered/.test(s)) return "orange";
+		return "blue";
+	}
+
+	function build_appnav(container) {
+		const navbar = document.querySelector("#page-desktop .desktop-navbar");
+		if (!navbar || navbar.querySelector(".bd-appnav")) return;
+		const tiles = [...container.querySelectorAll(".icons-container .desktop-icon")];
+		if (!tiles.length) return;
+		const apps = tiles.map((t) => ({
+			label: (t.querySelector(".icon-title") || {}).textContent || "",
+			href: (t.querySelector(".icon-title") || t.querySelector("a") || {}).getAttribute?.("href"),
+			img: (t.querySelector("img.app-icon") || {}).src,
+		})).filter((a) => a.href);
+		apps.sort((a, b) => (b.href === "/desk/guest-pass") - (a.href === "/desk/guest-pass"));
+		const nav = document.createElement("nav");
+		nav.className = "bd-appnav";
+		nav.setAttribute("aria-label", __("Apps"));
+		nav.innerHTML = apps.map((a) => `<a href="${esc(a.href)}" title="${esc(a.label.trim())}">
+			${a.img ? `<img src="${esc(a.img)}" alt="">` : ""}<span>${esc(a.label.trim())}</span></a>`).join("");
+		const home = navbar.querySelector(".navbar-home");
+		home ? home.after(nav) : navbar.prepend(nav);
 	}
 
 	function render(container) {
 		const name = (frappe.session.user_fullname || "").trim() || __("there");
 		const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 		const has_dashboard = frappe.workspaces && frappe.workspaces["management-dashboard"];
+		const actions = create_actions();
+
+		const modules = MODULES.map((m) => ({ ...m, links: m.links.filter((l) => can_read(l[2])) }))
+			.filter((m) => m.links.length);
 
 		const home = document.createElement("section");
 		home.className = "bd-home";
 		home.innerHTML = `
-			<div class="bd-hero">
-				<div class="bd-hero-text">
-					<div class="bd-hero-eyebrow">${esc(today)}</div>
+			<div class="bd-head">
+				<div>
 					<h1>${esc(greeting())}, ${esc(name)}</h1>
-					<p>${esc(__("Here is what is happening at Big Daddy today."))}</p>
-					${has_dashboard ? `<button type="button" class="bd-hero-cta">${esc(__("Open Management Dashboard"))} &rarr;</button>` : ""}
+					<div class="bd-head-sub">${esc(today)} &middot; ${esc(__("Big Daddy Casino, Goa"))}</div>
 				</div>
-				<div class="bd-hero-emblem" role="img" aria-label="Big Daddy"></div>
+				<div class="bd-head-actions">
+					${actions.length ? `<button type="button" class="bd-btn bd-create" aria-haspopup="true" aria-expanded="false">${icon("plus")}${esc(__("Create"))}</button>
+						<div class="bd-menu" role="menu"></div>` : ""}
+					${has_dashboard ? `<button type="button" class="bd-btn primary bd-open-dash">${icon("layout-dashboard")}${esc(__("Management Dashboard"))}</button>` : ""}
+				</div>
 			</div>
-			<div class="bd-figures-wrap">
-				<div class="bd-section-title">${esc(__("Today at a glance"))}</div>
-				<div class="bd-figures">${'<div class="bd-card bd-figure is-loading"><div class="bd-figure-label">&nbsp;</div><div class="bd-figure-value"></div></div>'.repeat(4)}</div>
-			</div>
-			<div class="bd-split-wrap"></div>
-			<div class="bd-actions-wrap"></div>
-			<div class="bd-section-title">${esc(__("Your apps"))}</div>`;
+			<div class="bd-kpis">${'<div class="bd-card bd-kpi is-loading"><div class="bd-kpi-top"><span class="bd-ico"></span></div><div class="bd-kpi-value"></div></div>'.repeat(6)}</div>
+			<div class="bd-body">
+				<div class="bd-col bd-left">
+					<div class="bd-card bd-panel bd-trend" hidden></div>
+					${modules.length ? `<div class="bd-modules">${modules.map((m) => `
+						<div class="bd-card bd-module">
+							<div class="bd-module-head"><span class="bd-ico">${icon(m.icon)}</span>${esc(m.title)}</div>
+							<ul>${m.links.map((l) => `<li><a href="${esc(l[1])}"><span>${esc(l[0])}</span>${l[3] ? `<span class="tag">${esc(__("Report"))}</span>` : ""}</a></li>`).join("")}</ul>
+						</div>`).join("")}</div>` : ""}
+				</div>
+				<div class="bd-col bd-right">
+					<div class="bd-card bd-panel bd-attention"><div class="bd-panel-title">${esc(__("Needs your attention"))}</div></div>
+					<div class="bd-card bd-panel bd-recent"><div class="bd-panel-title">${esc(__("Recent activity"))}</div></div>
+				</div>
+			</div>`;
 		container.insertBefore(home, container.querySelector(".icons-container"));
+		build_appnav(container);
 
-		const cta = home.querySelector(".bd-hero-cta");
-		if (cta) cta.addEventListener("click", () => frappe.set_route("management-dashboard"));
-
-		const actions = quick_actions();
-		if (actions.length) {
-			const wrap = home.querySelector(".bd-actions-wrap");
-			wrap.innerHTML = `<div class="bd-section-title">${esc(__("Quick actions"))}</div><div class="bd-actions"></div>`;
-			const row = wrap.querySelector(".bd-actions");
-			for (const a of actions) {
+		const dash = home.querySelector(".bd-open-dash");
+		if (dash) dash.addEventListener("click", () => frappe.set_route("management-dashboard"));
+		const create = home.querySelector(".bd-create");
+		if (create) {
+			const menu = home.querySelector(".bd-menu");
+			for (const [ic, label, go] of actions) {
 				const b = document.createElement("button");
 				b.type = "button";
-				b.className = "bd-action";
-				b.innerHTML = `<span class="bd-plus" aria-hidden="true">+</span>${esc(a.label)}`;
-				b.addEventListener("click", a.go);
-				row.appendChild(b);
+				b.setAttribute("role", "menuitem");
+				b.innerHTML = `${icon(ic)}${esc(label)}`;
+				b.addEventListener("click", () => { menu.classList.remove("open"); go(); });
+				menu.appendChild(b);
 			}
+			create.addEventListener("click", (e) => {
+				e.stopPropagation();
+				const open = menu.classList.toggle("open");
+				create.setAttribute("aria-expanded", open);
+			});
+			document.addEventListener("click", () => { menu.classList.remove("open"); create.setAttribute("aria-expanded", "false"); });
 		}
 
 		frappe.call({ method: "bigdaddy_hospitality.api.home_summary", type: "GET" }).then((r) => {
-			const data = (r && r.message) || {};
-			render_figures(home, data.figures || []);
-			render_split(home, data.trend, data.attention || []);
-		}).catch(() => { home.querySelector(".bd-figures-wrap").innerHTML = ""; });
+			const d = (r && r.message) || {};
+			render_kpis(home, d.kpis || []);
+			render_trend(home, d.trend);
+			render_attention(home, d.attention || []);
+			render_recent(home, d.recent || []);
+		}).catch(() => { home.querySelector(".bd-kpis").innerHTML = ""; });
 	}
 
-	function render_figures(home, figures) {
-		const wrap = home.querySelector(".bd-figures-wrap");
-		if (!figures.length) { wrap.innerHTML = ""; return; }
-		const grid = wrap.querySelector(".bd-figures");
-		grid.innerHTML = "";
-		for (const f of figures) {
-			const a = document.createElement("a");
-			a.className = "bd-card bd-figure";
-			a.href = f.route;
-			const value = f.currency ? money(f.value, f.currency) : format_number(f.value, null, 0);
-			a.innerHTML = `<div class="bd-figure-label">${esc(__(f.label))}</div>
-				<div class="bd-figure-value" style="color:${esc(f.color || "#1f1a2e")}">${esc(value)}</div>`;
-			grid.appendChild(a);
+	function delta_html(k) {
+		if (k.previous === null || k.previous === undefined) return `<div class="bd-kpi-delta">${esc(__("Open balance"))}</div>`;
+		const fmt = (v) => (k.currency ? money(v, k.currency) : format_number(v, null, 0));
+		let text;
+		if (k.previous > 0) {
+			const pct = ((k.value - k.previous) / k.previous) * 100;
+			const cls = pct > 0 ? "up" : pct < 0 ? "down" : "";
+			text = `<span class="${cls}">${pct > 0 ? "&#9650;" : pct < 0 ? "&#9660;" : ""} ${esc(Math.abs(pct).toFixed(0))}%</span> ${esc(__(k.compare))}`;
+		} else if (k.value > 0) {
+			text = `<span class="up">&#9650; ${esc(fmt(k.value))}</span> ${esc(__(k.compare))}`;
+		} else {
+			text = `${esc(__("No change"))} ${esc(__(k.compare))}`;
 		}
+		return `<div class="bd-kpi-delta">${text}</div>`;
 	}
 
-	function render_split(home, trend, attention) {
-		const wrap = home.querySelector(".bd-split-wrap");
-		const parts = [];
-		if (trend) {
-			const total = trend.values.reduce((a, b) => a + (b || 0), 0);
-			parts.push(`<div class="bd-card bd-panel">
-				<div class="bd-panel-head"><div class="bd-panel-title">${esc(__("Sales, last 7 days"))}</div>
-				<div class="bd-panel-sub">${esc(__("Submitted invoices, all outlets"))}</div></div>
-				<div class="bd-panel-total">${esc(money(total, trend.currency))}</div>
-				<div class="bd-chart"></div></div>`);
-		}
-		const items = attention.map((a) => `<li><a href="${esc(a.route)}"><span>${esc(__(a.label))}</span>
-			<span class="bd-count">${esc(a.count)}</span></a></li>`).join("");
-		parts.push(`<div class="bd-card bd-panel">
-			<div class="bd-panel-head"><div class="bd-panel-title">${esc(__("Needs your attention"))}</div></div>
-			${items ? `<ul class="bd-list">${items}</ul>`
-				: `<div class="bd-empty"><div><b>${esc(__("All caught up"))}</b>${esc(__("Nothing is waiting for you right now."))}</div></div>`}
-			</div>`);
-		wrap.innerHTML = `<div class="bd-section-title">${esc(__("Activity"))}</div>
-			<div class="bd-split" style="${trend ? "" : "grid-template-columns:1fr"}">${parts.join("")}</div>`;
+	function render_kpis(home, kpis) {
+		const grid = home.querySelector(".bd-kpis");
+		if (!kpis.length) { grid.remove(); return; }
+		grid.innerHTML = kpis.map((k) => `
+			<a class="bd-card bd-kpi" href="${esc(k.route)}">
+				<div class="bd-kpi-top"><span class="bd-ico">${icon(k.icon)}</span><span class="bd-kpi-label">${esc(__(k.label))}</span></div>
+				<div class="bd-kpi-value">${esc(k.currency ? money(k.value, k.currency) : format_number(k.value, null, 0))}</div>
+				${delta_html(k)}
+			</a>`).join("");
+	}
 
-		if (trend && frappe.Chart) {
-			new frappe.Chart(wrap.querySelector(".bd-chart"), {
-				type: "bar",
-				height: 230,
-				colors: ["#452f78"],
+	function render_trend(home, trend) {
+		const panel = home.querySelector(".bd-trend");
+		if (!trend) return;
+		const total = trend.values.reduce((a, b) => a + (b || 0), 0);
+		panel.hidden = false;
+		panel.innerHTML = `
+			<div class="bd-panel-head"><div><div class="bd-panel-title">${esc(__("Sales trend"))}</div>
+				<div class="bd-panel-sub">${esc(__("Submitted invoices, all outlets, last 14 days"))}</div></div>
+				<div class="bd-panel-total">${esc(money(total, trend.currency))}</div></div>
+			<div class="bd-chart"></div>`;
+		if (frappe.Chart) {
+			new frappe.Chart(panel.querySelector(".bd-chart"), {
+				type: "bar", height: 240, colors: ["#452f78"],
 				data: { labels: trend.labels, datasets: [{ name: __("Sales"), values: trend.values }] },
-				barOptions: { spaceRatio: 0.45 },
+				barOptions: { spaceRatio: 0.5 },
 				axisOptions: { xIsSeries: true, shortenYAxisNumbers: 1 },
 				tooltipOptions: { formatTooltipY: (v) => money(v, trend.currency) },
 			});
 		}
+	}
+
+	function render_attention(home, items) {
+		const panel = home.querySelector(".bd-attention");
+		panel.insertAdjacentHTML("beforeend", items.length
+			? `<ul class="bd-rows">${items.map((a) => `<li><a href="${esc(a.route)}"><span class="bd-row-main"><span class="bd-row-title">${esc(__(a.label))}</span></span><span class="bd-count">${esc(a.count)}</span></a></li>`).join("")}</ul>`
+			: `<div class="bd-empty"><b>${esc(__("All caught up"))}</b>${esc(__("Nothing is waiting for you right now."))}</div>`);
+	}
+
+	function render_recent(home, rows) {
+		const panel = home.querySelector(".bd-recent");
+		if (!rows.length) {
+			panel.insertAdjacentHTML("beforeend", `<div class="bd-empty">${esc(__("No recent documents yet."))}</div>`);
+			return;
+		}
+		panel.insertAdjacentHTML("beforeend", `<ul class="bd-rows">${rows.map((r) => `
+			<li><a href="${esc(list_url(r.doctype) + "/" + encodeURIComponent(r.name))}">
+				<span class="bd-row-main">
+					<div class="bd-row-title">${esc(r.name)}</div>
+					<div class="bd-row-sub">${esc(__(r.doctype))}${r.title ? " &middot; " + esc(r.title) : ""} &middot; ${esc(frappe.datetime.prettyDate(r.modified))}</div>
+				</span>
+				<span class="bd-badge ${status_colour(r.status)}">${esc(__(r.status || ""))}</span>
+			</a></li>`).join("")}</ul>`);
 	}
 
 	function ensure() {
@@ -211,9 +364,9 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: #452f78; text-decoratio
 			document.head.appendChild(s);
 		}
 		const container = document.querySelector("#page-desktop .desktop-container");
-		if (container && container.querySelector(".icons-container") && !container.querySelector(".bd-home")) {
-			render(container);
-		}
+		if (!container || !container.querySelector(".icons-container")) return;
+		if (!container.querySelector(".bd-home")) render(container);
+		else build_appnav(container);
 	}
 
 	let queued = false;

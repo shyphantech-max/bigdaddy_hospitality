@@ -131,40 +131,81 @@ ATTENTION = [
 ]
 
 
+def _agg(doctype, filters, field=None):
+	"""Sum of `field` (or a count) over the rows the current user may read."""
+	if field:
+		rows = frappe.get_list(doctype, filters=filters, fields=[{"SUM": field, "as": "v"}])
+		return flt(rows[0].v) if rows else 0.0
+	return float(len(frappe.get_list(doctype, filters=filters, pluck="name", limit=100000)))
+
+
+# key, label, icon, doctype, value field (None = count), date field, period, route
+HOME_KPIS = [
+	("sales_today", "Sales today", "indian-rupee", "Sales Invoice", "base_grand_total", "posting_date", "day",
+		"/desk/sales-invoice"),
+	("bills_today", "Bills today", "receipt-text", "Sales Invoice", None, "posting_date", "day", "/desk/sales-invoice"),
+	("passes_today", "Guest passes today", "ticket", "Guest Pass", None, "visit_date", "day", "/desk/guest-pass"),
+	("sales_month", "Sales this month", "chart-line", "Sales Invoice", "base_grand_total", "posting_date", "month",
+		"/desk/sales-invoice"),
+	("purchases_month", "Purchases this month", "shopping-cart", "Purchase Order", "base_grand_total",
+		"transaction_date", "month", "/desk/purchase-order"),
+	("receivables", "Receivables", "hand-coins", "Sales Invoice", "outstanding_amount", None, None,
+		"/desk/query-report/Accounts Receivable"),
+]
+
+# doctype, title field shown, status field, route segment
+RECENT_SOURCES = [
+	("Sales Invoice", "customer_name", "status"),
+	("Purchase Order", "supplier_name", "status"),
+	("Material Request", "material_request_type", "status"),
+	("Stock Entry", "stock_entry_type", "docstatus"),
+	("Purchase Receipt", "supplier_name", "status"),
+	("Guest Pass", "guest_name", "status"),
+	("Payment Entry", "party_name", "status"),
+]
+
+
 @frappe.whitelist()
 def home_summary() -> dict:
 	"""Everything the home screen shows, evaluated now with the signed-in user's permissions.
 
-	figures: dashboard Number Cards the user may read; trend: submitted sales per day for the last
-	7 days (if the user may read Sales Invoice); attention: open items needing action, plus the
-	user's own open tasks. Nothing is stored or hard-coded."""
-	from frappe.desk.doctype.number_card.number_card import get_result
-	from frappe.utils import add_days, getdate, today
+	kpis: today / this month with the previous day / month for comparison; trend: submitted sales
+	per day for 14 days; attention: open items needing action plus the user's open tasks; recent:
+	latest documents the user may read. Nothing is stored or hard-coded."""
+	from frappe.utils import add_days, add_months, get_first_day, get_last_day, getdate, today
 
-	figures = []
-	for label, card, route in HOME_FIGURES:
-		if not frappe.db.exists("Number Card", card):
+	t = getdate(today())
+	periods = {
+		"day": ((t, t), (add_days(t, -1), add_days(t, -1)), "vs yesterday"),
+		"month": ((get_first_day(t), t), (get_first_day(add_months(t, -1)), add_months(t, -1)), "vs last month"),
+	}
+	currency = frappe.db.get_default("currency") or "INR"
+
+	kpis = []
+	for key, label, icon, doctype, field, date_field, period, route in HOME_KPIS:
+		if not frappe.has_permission(doctype, "read"):
 			continue
-		doc = frappe.get_cached_doc("Number Card", card)
-		if not frappe.has_permission(doc.document_type, "read"):
-			continue
-		try:
-			value = get_result(doc.as_dict(), doc.filters_json)
-		except frappe.PermissionError:
-			frappe.clear_last_message()
-			continue
-		figures.append({"label": label, "value": value, "currency": doc.currency if doc.function in ("Sum", "Average")
-			else None, "route": route, "color": doc.color})
+		base = {"docstatus": 1}
+		if key == "receivables":
+			base["outstanding_amount"] = [">", 0]
+		if date_field:
+			(cur, prev, cmp_label) = periods[period]
+			value = _agg(doctype, {**base, date_field: ["between", list(cur)]}, field)
+			previous = _agg(doctype, {**base, date_field: ["between", list(prev)]}, field)
+		else:
+			value, previous, cmp_label = _agg(doctype, base, field), None, None
+		kpis.append({"key": key, "label": label, "icon": icon, "value": value, "previous": previous,
+			"compare": cmp_label, "currency": currency if field else None, "route": route})
 
 	trend = None
 	if frappe.has_permission("Sales Invoice", "read"):
-		start = add_days(today(), -6)
+		start = add_days(t, -13)
 		rows = frappe.get_list("Sales Invoice", filters={"docstatus": 1, "posting_date": [">=", start]},
 			fields=["posting_date", {"SUM": "base_grand_total", "as": "total"}], group_by="posting_date")
 		by_day = {getdate(r.posting_date): flt(r.total) for r in rows}
-		days = [getdate(add_days(start, i)) for i in range(7)]
-		trend = {"labels": [d.strftime("%a %d") for d in days], "values": [by_day.get(d, 0) for d in days],
-			"currency": frappe.db.get_default("currency") or "INR"}
+		days = [add_days(start, i) for i in range(14)]
+		trend = {"labels": [getdate(d).strftime("%d %b") for d in days],
+			"values": [by_day.get(getdate(d), 0) for d in days], "currency": currency}
 
 	attention = []
 	for label, doctype, filters, route in ATTENTION:
@@ -172,12 +213,25 @@ def home_summary() -> dict:
 			continue
 		if "workflow_state" in filters and not frappe.get_meta(doctype).has_field("workflow_state"):
 			continue
-		count = frappe.db.count(doctype, filters) if frappe.session.user == "Administrator" else len(
-			frappe.get_list(doctype, filters=filters, pluck="name", limit=1000))
+		count = len(frappe.get_list(doctype, filters=filters, pluck="name", limit=1000))
 		if count:
 			attention.append({"label": label, "count": count, "route": route})
 	tasks = frappe.db.count("ToDo", {"allocated_to": frappe.session.user, "status": "Open"})
 	if tasks:
 		attention.append({"label": "My open tasks", "count": tasks, "route": "/desk/todo?status=Open"})
 
-	return {"figures": figures, "trend": trend, "attention": attention}
+	recent = []
+	for doctype, title_field, status_field in RECENT_SOURCES:
+		if not frappe.has_permission(doctype, "read"):
+			continue
+		meta = frappe.get_meta(doctype)
+		fields = ["name", "modified", "docstatus"]
+		fields += [f for f in (title_field, status_field) if f != "docstatus" and meta.has_field(f)]
+		for r in frappe.get_list(doctype, fields=fields, order_by="modified desc", limit=4):
+			status = r.get(status_field) if status_field != "docstatus" else None
+			status = status or {0: "Draft", 1: "Submitted", 2: "Cancelled"}.get(r.docstatus)
+			recent.append({"doctype": doctype, "name": r.name, "title": r.get(title_field) or "",
+				"status": status, "modified": str(r.modified)})
+	recent.sort(key=lambda x: x["modified"], reverse=True)
+
+	return {"kpis": kpis, "trend": trend, "attention": attention, "recent": recent[:8]}
