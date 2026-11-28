@@ -20,6 +20,16 @@
 				this.dialog.set_value("sender", acc.email_id);
 			}
 		}
+		if (!signature && this.__bd_html_sig) {
+			// HTML e-mail (RFQ template) and nobody set one (User > Email Signature): a proper signature from the
+			// profile and the document's company. Not in the rich-text editor, which cannot keep its layout.
+			try {
+				signature = await frappe.xcall("bigdaddy_hospitality.overrides.composer.default_signature",
+					{ company: (this.doc && this.doc.company) || null });
+			} catch (e) {
+				signature = "";
+			}
+		}
 		if (!signature) return "";
 		if (!frappe.utils.is_html(signature)) signature = signature.replace(/\n/g, "<br>");
 		return "<br>" + signature;
@@ -36,7 +46,7 @@
 	const METHOD = "frappe.email.doctype.email_template.email_template.get_email_template"; // our override
 	function render(c, name) {
 		return frappe.xcall(METHOD, { template_name: name, doc: c.doc, sender: c.dialog.get_value("sender") || "",
-			recipients: c.dialog.get_value("recipients") || "" });
+			recipients: c.dialog.get_value("recipients") || "", supplier: c.__bd_supplier || "" });
 	}
 	// the template's own closing ("Regards, <name>, <company>") when the sender's signature follows anyway
 	const CLOSING = /<p>\s*Regards,\s*<br\s*\/?>[\s\S]*?<\/p>\s*$/i;
@@ -49,6 +59,7 @@
 		c.__bd_filled = true;
 		const r = await render(c, name);
 		if (!r) return;
+		c.__bd_html_sig = !!r.use_html;
 		const rest = (await c.get_signature(c.dialog.get_value("sender") || undefined)) || ""; // the sender's signature only
 		const draft = frappe.utils.html2text(c.get_email_content() || "").replace(frappe.utils.html2text(rest), "").trim();
 		if (draft && !OURS.test(draft)) return; // a message written by hand: keep it ("Use template" is still there)
@@ -65,26 +76,28 @@
 		c.__bd_tpl = { name, message: c.get_email_content().slice(0, c.get_email_content().length - rest.length), subject: r.subject };
 		follow_recipients(c);
 		if (c.dialog.get_value("use_html")) preview(c, true);
+		supplier_picker(c);
 	}
 
 	// HTML e-mail: show it as the supplier will see it; "Edit HTML" brings back the code editor
+	// fits the composer's message area (fixed-height window) and scrolls inside, so nothing below is covered
 	frappe.dom.set_style(`
-.bd-mail-pv{border:1px solid var(--border-color);border-radius:10px;overflow:hidden;background:#fff;margin-bottom:8px}
-.bd-mail-pv-bar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--subtle-fg,var(--control-bg));
- border-bottom:1px solid var(--border-color);font-size:var(--text-sm);color:var(--text-muted)}
-.bd-mail-pv-bar a{cursor:pointer;color:var(--text-color);font-weight:500}
-.bd-mail-pv iframe{display:block;width:100%;border:0;min-height:160px;max-height:520px;background:#fff}
+.email-composer-message-area [data-slot="html_content"]:has(.bd-mail-pv){display:flex;flex-direction:column;flex:1;min-height:0}
+.bd-pv-on{display:flex;flex-direction:column;flex:1;min-height:0}
+.bd-mail-pv{display:flex;flex-direction:column;border:1px solid var(--border-color);border-radius:10px;overflow:hidden;background:#fff}
+.bd-pv-on > .bd-mail-pv{flex:1;min-height:0}
+.bd-mail-pv-bar{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;
+ background:var(--subtle-fg,var(--control-bg));border-bottom:1px solid var(--border-color);font-size:var(--text-sm);color:var(--text-muted)}
+.bd-mail-pv-bar a{cursor:pointer;color:var(--text-color);font-weight:500;white-space:nowrap}
+.bd-mail-pv iframe{display:block;flex:1;min-height:0;width:100%;border:0;background:#fff}
 .bd-pv-on > .form-group{display:none}
+.frappe-control:not(.bd-pv-on) > .bd-mail-pv{margin:0 0 8px;border-radius:8px}
 .frappe-control:not(.bd-pv-on) > .bd-mail-pv iframe{display:none}
-.frappe-control:not(.bd-pv-on) > .bd-mail-pv{margin:0 0 8px;border-radius:8px}`, "bd-mail-preview");
+.frappe-control:not(.bd-pv-on) > .bd-mail-pv .bd-mail-pv-bar{border-bottom:0}`, "bd-mail-preview");
 	function draw(c) {
 		const f = c.dialog.fields_dict.html_content, frame = f && f.$wrapper.find(".bd-mail-pv iframe")[0];
 		if (!frame) return;
-		frame.onload = () => {
-			const h = frame.contentDocument && frame.contentDocument.body ? frame.contentDocument.body.scrollHeight : 300;
-			frame.style.height = Math.min(Math.max(h + 24, 160), 520) + "px";
-		};
-		// no scripts run in the preview (sandbox); same origin only so its height can be read
+		// no scripts run in the preview (sandbox); it fills the message area and scrolls inside
 		frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:14px 16px;font:14px/1.55 -apple-system,
 			BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f272e}table{max-width:100%}</style></head><body>${c.get_email_content()}</body></html>`;
 	}
@@ -94,7 +107,7 @@
 		let $pv = f.$wrapper.children(".bd-mail-pv");
 		if (!$pv.length) {
 			$pv = $(`<div class="bd-mail-pv"><div class="bd-mail-pv-bar"><span>${__("Preview: as the supplier will see it")}</span>
-				<a class="bd-mail-pv-edit"></a></div><iframe sandbox="allow-same-origin" title="${__("E-mail preview")}"></iframe></div>`);
+				<a class="bd-mail-pv-edit"></a></div><iframe sandbox title="${__("E-mail preview")}"></iframe></div>`);
 			f.$wrapper.prepend($pv);
 			$pv.on("click", ".bd-mail-pv-edit", () => preview(c, !f.$wrapper.hasClass("bd-pv-on")));
 		}
@@ -110,21 +123,69 @@
 		const prev = f.df.onchange;
 		f.df.onchange = function () {
 			if (prev) prev.apply(this, arguments);
+			if (c.__bd_picking) return;
+			// typed another address: the picked supplier no longer applies unless the address is still one of theirs
+			const to = String(c.dialog.get_value("recipients") || "").toLowerCase();
+			if (c.__bd_supplier && !(c.__bd_supplier_emails || []).some((e) => to.includes(e.toLowerCase()))) {
+				c.__bd_supplier = null;
+				c.$composer && c.$composer.find(".bd-sup-sel").val("");
+			}
 			clearTimeout(c.__bd_tpl_t);
-			c.__bd_tpl_t = setTimeout(async () => {
-				const t = c.__bd_tpl, now = c.get_email_content();
-				if (!t || !now.startsWith(t.message)) return; // edited by hand: leave it
-				const r = await render(c, t.name);
-				if (r) r.message = body(c, r);
-				if (!r || r.message === t.message) return;
-				const rest = now.slice(t.message.length);
-				await c.set_email_content(r.message + rest);
-				if (c.dialog.get_value("subject") === t.subject) c.dialog.fields_dict.subject.set_value(r.subject);
-				c.__bd_tpl = { name: t.name, message: c.get_email_content().slice(0, c.get_email_content().length - rest.length), subject: r.subject };
-				const f = c.dialog.fields_dict.html_content;
-				if (f && f.$wrapper.hasClass("bd-pv-on")) draw(c);
-			}, 300);
+			c.__bd_tpl_t = setTimeout(() => rerender(c), 300);
 		};
+	}
+	async function rerender(c) {
+		const t = c.__bd_tpl, now = c.get_email_content();
+		if (!t) return;
+		if (!now.startsWith(t.message)) { // edited by hand: leave it
+			return frappe.show_alert({ message: __("The message was edited, so it was not changed for this supplier"), indicator: "orange" });
+		}
+		const r = await render(c, t.name);
+		if (r) r.message = body(c, r);
+		if (!r || r.message === t.message) return;
+		const rest = now.slice(t.message.length);
+		await c.set_email_content(r.message + rest);
+		if (c.dialog.get_value("subject") === t.subject) c.dialog.fields_dict.subject.set_value(r.subject);
+		c.__bd_tpl = { name: t.name, message: c.get_email_content().slice(0, c.get_email_content().length - rest.length), subject: r.subject };
+		const f = c.dialog.fields_dict.html_content;
+		if (f && f.$wrapper.hasClass("bd-pv-on")) draw(c);
+	}
+
+	// Supplier picker above To: every e-mail of every supplier on the RFQ; picking one addresses the mail to it
+	frappe.dom.set_style(`
+.bd-sup-row{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--border-color)}
+.bd-sup-row .bd-sup-l{flex:none;color:var(--text-muted);font-size:var(--text-sm);min-width:56px}
+.bd-sup-row select{flex:1;min-width:0;height:30px;border:1px solid var(--border-color);border-radius:8px;background:var(--control-bg);
+ color:var(--text-color);font-size:var(--text-sm);padding:0 10px}
+.bd-sup-row .bd-sup-n{flex:none;color:var(--text-muted);font-size:var(--text-xs)}`, "bd-supplier-picker");
+	async function supplier_picker(c) {
+		if (!c.$composer || c.$composer.find(".bd-sup-row").length) return;
+		const rows = (c.doc.suppliers || []).filter((s) => s.supplier)
+			.map((s) => ({ supplier: s.supplier, supplier_name: s.supplier_name, email_id: s.email_id }));
+		if (!rows.length) return;
+		const list = (await frappe.xcall("bigdaddy_hospitality.overrides.composer.rfq_supplier_emails", { suppliers: rows })) || [];
+		const esc = frappe.utils.escape_html;
+		const count = list.reduce((n, s) => n + s.emails.length, 0);
+		const opts = list.map((s) => `<optgroup label="${esc(s.supplier_name)}">${s.emails.length
+			? s.emails.map((e) => `<option value="${esc(e.email)}" data-s="${esc(s.supplier)}">${esc(e.email)}${e.label ? " · " + esc(e.label) : ""}</option>`).join("")
+			: `<option disabled>${esc(__("no e-mail on this supplier"))}</option>`}</optgroup>`).join("");
+		const $row = $(`<div class="bd-sup-row"><span class="bd-sup-l">${esc(__("Supplier"))}</span>
+			<select class="bd-sup-sel"><option value="">${esc(__("Choose the supplier's e-mail..."))}</option>${opts}</select>
+			<span class="bd-sup-n">${esc(__("{0} addresses", [count]))}</span></div>`);
+		c.$composer.find(".email-composer-recipients").prepend($row);
+		$row.on("change", ".bd-sup-sel", async function () {
+			const opt = this.selectedOptions[0];
+			if (!opt || !opt.value) return;
+			const sup = opt.dataset.s, s = list.find((x) => x.supplier === sup);
+			c.__bd_picking = true;
+			c.__bd_supplier = sup;
+			c.__bd_supplier_emails = (s && s.emails.map((e) => e.email)) || [];
+			await c.dialog.fields_dict.recipients.set_value(opt.value);
+			c.__bd_picking = false;
+			await rerender(c);
+		});
+		const all = list.flatMap((s) => s.emails.map((e) => [s.supplier, e.email]));
+		if (all.length === 1 && !c.dialog.get_value("recipients")) $row.find(".bd-sup-sel").val(all[0][1]).trigger("change");
 	}
 	// a restored draft brings its template name back, and then Frappe offers no template: fill once the values are in
 	const set_values = C.prototype.set_values;
