@@ -413,12 +413,12 @@ def no_repeat_items(doc):
 		seen[r.item_code] = r.idx
 
 
-OLD_TEMPLATE_MARKS = (">Required by</th>", ">RFQ Deadline</th>")  # earlier versions of the BD RFQ e-mail
+OLD_TEMPLATE_MARKS = (">Required by</th>", ">RFQ Deadline</th>", "<p>{{ company }} invites")  # earlier BD RFQ e-mails
 
 
 # earlier greeting: the contact's first name ("Dear DEMO,"); now the supplier's name (client, 28 Nov)
 OLD_GREETING = '<p>Dear {{ (contact.first_name if contact and contact.first_name else supplier_name) or "Supplier" }},</p>'
-GREETING = '<p>Dear {{ supplier_name or supplier or "Supplier" }},</p>'
+GREETING = '<p style="margin:0 0 12px">Dear {{ supplier_name or supplier or "Supplier" }},</p>'
 
 
 def _current_greeting(doc):
@@ -1311,8 +1311,8 @@ RFQ_TEMPLATE = "BD RFQ to Supplier"
 # ERPNext renders the RFQ e-mail once per supplier with the RFQ's fields at the top level plus supplier,
 # supplier_name, contact, portal_link and user_fullname (no "doc", no frappe helpers).
 RFQ_SUBJECT = "Request for Quotation {{ name }} - {{ company }} (quote by {{ bd_deadline_text }})"
-RFQ_BODY = """<p>Dear {{ supplier_name or supplier or "Supplier" }},</p>
-<p>{{ company }} invites <b>{{ supplier_name }}</b> to quote for the items below against Request for Quotation <b>{{ name }}</b>.
+RFQ_BODY = """<p style="margin:0 0 12px">Dear {{ supplier_name or supplier or "Supplier" }},</p>
+<p style="margin:0 0 12px">{{ company }} invites <b>{{ supplier_name }}</b> to quote for the items below against Request for Quotation <b>{{ name }}</b>.
 Please send your best price, GST, delivery lead time, warranty and payment terms <b>on or before {{ bd_deadline_text }}</b>.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:2px 0 14px"><tr><td style="padding:8px 14px;background:#f4f1fa;border-radius:8px;font-size:13px;color:#3d3553">RFQ <b>{{ name }}</b> &nbsp;&middot;&nbsp; Quote by <b>{{ bd_deadline_text }}</b> &nbsp;&middot;&nbsp; {{ items|length }} item{{ "" if items|length == 1 else "s" }}</td></tr></table>
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.45;border:1px solid #e4e1ec">
@@ -1326,10 +1326,10 @@ Please send your best price, GST, delivery lead time, warranty and payment terms
 {% if i.bd_additional_instructions %}<br><span style="color:#555">Instructions: {{ i.bd_additional_instructions }}</span>{% endif %}</td>
 <td style="padding:8px 10px;vertical-align:top;border-top:1px solid #ece9f2;text-align:right;white-space:nowrap"><b>{{ (i.qty|int) if (i.qty|float) == (i.qty|int) else i.qty }}</b> {{ i.uom }}</td>
 <td style="padding:8px 10px;vertical-align:top;border-top:1px solid #ece9f2">{{ (i.warehouse or "").rsplit(" - ", 1)[0] }}</td></tr>{% endfor %}</table>
-<p>The Request for Quotation (PDF) is attached for your reference.</p>
-<p>If you need any clarification on the items or specifications, or any support while preparing your quotation, please feel free to reach out to us. We will be happy to help.</p>
-<p>{{ portal_link }}</p>
-<p>Regards,<br>{{ user_fullname }}<br>{{ company }}</p>"""
+<p style="margin:0 0 12px">The Request for Quotation (PDF) is attached for your reference.</p>
+<p style="margin:0 0 12px">If you need any clarification on the items or specifications, or any support while preparing your quotation, please feel free to reach out to us. We will be happy to help.</p>
+{% if portal_link %}<p style="margin:0 0 12px">{{ portal_link }}</p>{% endif %}
+<p style="margin:0 0 12px">Regards,<br>{{ user_fullname }}<br>{{ company }}</p>"""
 
 
 def setup_supplier_templates() -> list[str]:

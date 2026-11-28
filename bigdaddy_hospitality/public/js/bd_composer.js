@@ -49,7 +49,28 @@
 			recipients: c.dialog.get_value("recipients") || "", supplier: c.__bd_supplier || "" });
 	}
 	// the template's own closing ("Regards, <name>, <company>") when the sender's signature follows anyway
-	const CLOSING = /<p>\s*Regards,\s*<br\s*\/?>[\s\S]*?<\/p>\s*$/i;
+	const CLOSING = /<p[^>]*>\s*Regards,\s*<br\s*\/?>[\s\S]*?<\/p>\s*$/i;
+	// the signature as written in the rich-text editor: one <p> per line and empty lines at the top. E-mail apps
+	// (and the preview) put a blank line between paragraphs, so lines sit together and only one gap stays above.
+	function tidy_signature(html) {
+		if (!has_text(html)) return "";
+		const doc = new DOMParser().parseFromString(html, "text/html"); // inert: nothing in it runs or loads
+		const root = doc.body;
+		const empty = (n) => n && ((n.nodeType === 3 && !n.textContent.trim()) || (n.nodeType === 1 && n.tagName === "BR")
+			|| (n.nodeType === 1 && ["P", "DIV"].includes(n.tagName) && !n.textContent.trim() && !n.querySelector("img,table")));
+		const strip = (el) => {
+			while (el.firstChild && empty(el.firstChild)) el.removeChild(el.firstChild);
+			while (el.lastChild && empty(el.lastChild)) el.removeChild(el.lastChild);
+		};
+		let box = root;
+		strip(box);
+		while (box.childNodes.length === 1 && box.firstChild.nodeType === 1 && box.firstChild.tagName === "DIV") {
+			box = box.firstChild; // e.g. <div class="ql-editor read-mode"> around the lines
+			strip(box);
+		}
+		root.querySelectorAll("p").forEach((el) => { if (!el.style.margin) el.style.margin = "0"; });
+		return `<div style="margin-top:20px">${root.innerHTML}</div>`;
+	}
 	const has_text = (html) => !!frappe.utils.html2text(html || "").trim();
 	const body = (c, r) => (c.__bd_signed ? r.message.replace(CLOSING, "") : r.message);
 	// what an earlier auto-fill left in a restored draft (Frappe brings back the last unsent text when reopened)
@@ -60,7 +81,7 @@
 		const r = await render(c, name);
 		if (!r) return;
 		c.__bd_html_sig = !!r.use_html;
-		const rest = (await c.get_signature(c.dialog.get_value("sender") || undefined)) || ""; // the sender's signature only
+		const rest = tidy_signature((await c.get_signature(c.dialog.get_value("sender") || undefined)) || ""); // the signature only
 		const draft = frappe.utils.html2text(c.get_email_content() || "").replace(frappe.utils.html2text(rest), "").trim();
 		if (draft && !OURS.test(draft)) return; // a message written by hand: keep it ("Use template" is still there)
 		c.__bd_signed = has_text(rest);
@@ -100,8 +121,9 @@
 		const f = c.dialog.fields_dict.html_content, frame = f && f.$wrapper.find(".bd-mail-pv iframe")[0];
 		if (!frame) return;
 		// no scripts run in the preview (sandbox); it fills the message area and scrolls inside
-		frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:14px 16px;font:14px/1.55 -apple-system,
-			BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f272e}table{max-width:100%}</style></head><body>${c.get_email_content()}</body></html>`;
+		frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:16px 18px;font:14px/1.55 -apple-system,
+			BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f272e}p{margin:0 0 12px}table{max-width:100%}
+			body>:first-child{margin-top:0}</style></head><body>${c.get_email_content()}</body></html>`;
 	}
 	function preview(c, on) {
 		const f = c.dialog.fields_dict.html_content;
@@ -126,8 +148,10 @@
 		f.df.onchange = function () {
 			if (prev) prev.apply(this, arguments);
 			if (c.__bd_picking) return;
-			if (c.__bd_bulk) { // edited To by hand: a normal e-mail again
-				set_bulk(c, null);
+			if (c.__bd_bulk) { // To edited: still one e-mail per supplier, to their addresses left in To
+				const t = bulk_targets(c);
+				if (t) return set_bulk(c, t);
+				set_bulk(c, null); // an address that is no supplier's, or To emptied: a normal e-mail again
 				c.$composer && c.$composer.find(".bd-sup-sel").val("");
 			}
 			// typed another address: the picked supplier no longer applies unless the address is still one of theirs
@@ -165,6 +189,16 @@
  color:var(--text-color);font-size:var(--text-sm);padding:0 10px}
 .bd-sup-row .bd-sup-n{flex:none;color:var(--text-muted);font-size:var(--text-xs)}`, "bd-supplier-picker");
 	// "All suppliers": Send gives each supplier their own e-mail (to their address only), rendered for them
+	// per supplier, their addresses that are in To; null when To holds an address of nobody on the RFQ
+	function bulk_targets(c) {
+		const list = c.__bd_list || [];
+		const to = [].concat(c.dialog.get_value("recipients") || []).flatMap((x) => String(x).split(",")).map((x) => x.trim().toLowerCase()).filter(Boolean);
+		const known = new Set(list.flatMap((s) => s.emails.map((e) => e.email.toLowerCase())));
+		if (!to.length || to.some((x) => !known.has(x))) return null;
+		const t = list.map((s) => ({ supplier: s.supplier, supplier_name: s.supplier_name,
+			emails: s.emails.map((e) => e.email).filter((e) => to.includes(e.toLowerCase())) })).filter((s) => s.emails.length);
+		return t.length ? t : null;
+	}
 	function set_bulk(c, targets) {
 		c.__bd_bulk = targets && targets.length ? targets : null;
 		// the composer's visible Send button (Frappe moves the dialog's own one out of sight)
@@ -190,13 +224,13 @@
 			for (const x of targets) {
 				let subject = v.subject, content = now;
 				if (untouched) {
-					const r = await frappe.xcall(METHOD, { template_name: t.name, doc: c.doc, sender: v.sender || "", recipients: x.email, supplier: x.supplier });
+					const r = await frappe.xcall(METHOD, { template_name: t.name, doc: c.doc, sender: v.sender || "", recipients: x.emails.join(", "), supplier: x.supplier });
 					content = body(c, r) + rest;
 					if (v.subject === t.subject) subject = r.subject;
 				}
 				try {
 					await frappe.xcall("frappe.core.doctype.communication.email.make", {
-						recipients: x.email, cc: v.cc, bcc: v.bcc, subject, content, doctype: c.doc.doctype, name: c.doc.name,
+						recipients: x.emails.join(", "), cc: v.cc, bcc: v.bcc, subject, content, doctype: c.doc.doctype, name: c.doc.name,
 						send_email: 1, print_format: v.attach_document_print ? print_format || "" : null, sender: v.sender,
 						sender_full_name: v.sender ? frappe.user.full_name() : undefined, email_template: v.email_template,
 						attachments: atts, read_receipt: v.send_read_receipt, print_letterhead: letterhead ? c.is_print_letterhead_checked() : 0,
@@ -221,8 +255,8 @@
 		frappe.msgprint({
 			title: sent.length === targets.length ? __("E-mails sent") : __("E-mails sent: {0} of {1}", [sent.length, targets.length]),
 			indicator: left.length ? "orange" : "green",
-			message: (sent.length ? `<p>${esc(__("Sent, one e-mail each:"))}</p><ul>${sent.map((x) => `<li>${esc(x.supplier_name)} · ${esc(x.email)}</li>`).join("")}</ul>` : "")
-				+ (left.length ? `<p>${esc(__("Not sent:"))}</p><ul>${left.map((x) => `<li>${esc(x.supplier_name)} · ${esc(x.email)}</li>`).join("")}</ul>` : ""),
+			message: (sent.length ? `<p>${esc(__("Sent, one e-mail each:"))}</p><ul>${sent.map((x) => `<li>${esc(x.supplier_name)} · ${esc(x.emails.join(", "))}</li>`).join("")}</ul>` : "")
+				+ (left.length ? `<p>${esc(__("Not sent:"))}</p><ul>${left.map((x) => `<li>${esc(x.supplier_name)} · ${esc(x.emails.join(", "))}</li>`).join("")}</ul>` : ""),
 		});
 	}
 	const send_email = C.prototype.send_email;
@@ -246,9 +280,9 @@
 		const opts = list.map((s) => `<optgroup label="${esc(s.supplier_name)}">${s.emails.length
 			? s.emails.map((e) => `<option value="${esc(e.email)}" data-s="${esc(s.supplier)}">${esc(e.email)}${e.label ? " · " + esc(e.label) : ""}</option>`).join("")
 			: `<option disabled>${esc(__("no e-mail on this supplier"))}</option>`}</optgroup>`).join("");
-		// one address per supplier for "all suppliers": the one on the RFQ row, else their first
-		const targets = list.filter((s) => s.emails.length).map((s) => ({ supplier: s.supplier, supplier_name: s.supplier_name, email: s.emails[0].email }));
-		const bulk = targets.length > 1 ? `<option value="__all__">${esc(__("All suppliers: one personalised e-mail each ({0})", [targets.length]))}</option>` : "";
+		c.__bd_list = list;
+		const with_mail = list.filter((s) => s.emails.length);
+		const bulk = with_mail.length > 1 ? `<option value="__all__">${esc(__("All suppliers: one personalised e-mail each ({0})", [with_mail.length]))}</option>` : "";
 		const $row = $(`<div class="bd-sup-row"><span class="bd-sup-l">${esc(__("Supplier"))}</span>
 			<select class="bd-sup-sel"><option value="">${esc(__("Choose the supplier's e-mail..."))}</option>${bulk}${opts}</select>
 			<span class="bd-sup-n">${esc(__("{0} addresses", [count]))}</span></div>`);
@@ -259,9 +293,11 @@
 			if (opt.value === "__all__") {
 				c.__bd_picking = true;
 				c.__bd_supplier = null;
-				await c.dialog.fields_dict.recipients.set_value(targets.map((t) => t.email).join(", "));
+				// every address of every supplier, one chip each (an array replaces To; text would be added to it)
+				const all = [...new Map(list.flatMap((s) => s.emails).map((e) => [e.email.toLowerCase(), e.email])).values()];
+				await c.dialog.fields_dict.recipients.set_value(all);
 				c.__bd_picking = false;
-				set_bulk(c, targets);
+				set_bulk(c, bulk_targets(c));
 				return rerender(c);
 			}
 			set_bulk(c, null);
@@ -269,12 +305,12 @@
 			c.__bd_picking = true;
 			c.__bd_supplier = sup;
 			c.__bd_supplier_emails = (s && s.emails.map((e) => e.email)) || [];
-			await c.dialog.fields_dict.recipients.set_value(opt.value);
+			await c.dialog.fields_dict.recipients.set_value([opt.value]); // replaces To
 			c.__bd_picking = false;
 			await rerender(c);
 		});
-		const all = list.flatMap((s) => s.emails.map((e) => [s.supplier, e.email]));
-		if (all.length === 1 && !c.dialog.get_value("recipients")) $row.find(".bd-sup-sel").val(all[0][1]).trigger("change");
+		const only = list.flatMap((s) => s.emails);
+		if (only.length === 1 && !(c.dialog.get_value("recipients") || []).length) $row.find(".bd-sup-sel").val(only[0].email).trigger("change");
 	}
 	// a restored draft brings its template name back, and then Frappe offers no template: fill once the values are in
 	const set_values = C.prototype.set_values;
