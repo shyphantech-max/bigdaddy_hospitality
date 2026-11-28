@@ -281,6 +281,18 @@ def _check_required_dates_rfq(doc):
 			title=_("Required Date"))
 
 
+def _shipping_company(doc):
+	"""Billing stays with the RFQ company; the goods may go to another group company (client, 28 Nov)."""
+	if not doc.meta.has_field("bd_shipping_company"):
+		return
+	if not doc.bd_shipping_company:
+		doc.bd_shipping_company = doc.company
+	if doc.get("shipping_address") and not frappe.db.exists("Dynamic Link", {"parenttype": "Address",
+			"parent": doc.shipping_address, "link_doctype": "Company", "link_name": doc.bd_shipping_company}):
+		frappe.throw(_("Shipping address {0} is not an address of {1}").format(frappe.bold(doc.shipping_address),
+			frappe.bold(doc.bd_shipping_company)), title=_("Shipping Company"))
+
+
 def _check_requisition(doc):
 	"""RFQ header requisition: filled from the lines when they all come from one; must be an approved requisition."""
 	if not doc.meta.has_field("bd_material_request"):
@@ -461,6 +473,7 @@ def rfq_validate(doc, method=None):
 	no_repeat_items(doc)
 	_check_required_dates_rfq(doc)
 	_check_requisition(doc)
+	_shipping_company(doc)
 	_no_internal_remarks(doc)
 	_current_template(doc)
 	copy_specs(doc)
@@ -712,6 +725,9 @@ def _fields() -> dict:
 				read_only=1, fetch_from="billing_address.state"),
 			F(fieldname="bd_company_pan", label="Company PAN", fieldtype="Data", insert_after="bd_billing_gst_state",
 				read_only=1, fetch_from="company.tax_id"),
+			F(fieldname="bd_shipping_company", label="Shipping Company", fieldtype="Link", options="Company",
+				insert_after="column_break_czul",
+				description="The company receiving the goods (can differ from the billing company); the shipping address is one of its addresses"),
 			F(fieldname="bd_shipping_gstin", label="Shipping GSTIN", fieldtype="Data", insert_after="shipping_address_display",
 				read_only=1, fetch_from="shipping_address.bd_gstin"),
 			F(fieldname="bd_shipping_gst_state", label="Shipping GST State", fieldtype="Data",

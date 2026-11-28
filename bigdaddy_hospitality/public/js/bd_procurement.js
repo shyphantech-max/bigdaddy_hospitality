@@ -1190,3 +1190,44 @@ frappe.dom.set_style(`
 		return (LIMITED[dt] || []).includes(this.df && this.df.fieldname) ? [["link", "image"]] : base.apply(this, arguments);
 	};
 })();
+
+
+// ---- RFQ shipping company: billing stays with the RFQ company, goods may go to another group company (28 Nov) ----
+(function () {
+	const on = () => frappe.boot.bd_features && frappe.boot.bd_features.enabled;
+	const ship_company = (frm) => frm.doc.bd_shipping_company || frm.doc.company;
+	function ship_query(frm) {
+		if (!frm.fields_dict.bd_shipping_company) return;
+		frm.set_query("shipping_address", () => ({
+			query: "frappe.contacts.doctype.address.address.address_query",
+			filters: { link_doctype: "Company", link_name: ship_company(frm) },
+		}));
+	}
+	frappe.ui.form.on("Request for Quotation", {
+		onload(frm) {
+			if (!on() || !frm.fields_dict.bd_shipping_company) return;
+			if (!frm.doc.bd_shipping_company && frm.doc.company) frm.doc.bd_shipping_company = frm.doc.company;
+		},
+		refresh(frm) {
+			if (!on()) return;
+			setTimeout(() => ship_query(frm), 0); // after ERPNext's own query (RFQ company only)
+		},
+		company(frm) {
+			// a new company: ERPNext puts that company's addresses in billing and shipping; shipping follows it
+			if (on() && frm.fields_dict.bd_shipping_company) frm.set_value("bd_shipping_company", frm.doc.company);
+		},
+		bd_shipping_company(frm) {
+			if (!on()) return;
+			ship_query(frm);
+			const co = frm.doc.bd_shipping_company;
+			if (!co) return frm.set_value("bd_shipping_company", frm.doc.company);
+			frappe.xcall("erpnext.setup.doctype.company.company.get_billing_shipping_address", {
+				name: co, shipping_address: frm.doc.shipping_address,
+			}).then((r) => {
+				const addr = r && (r.shipping_address || r.primary_address);
+				if (addr !== frm.doc.shipping_address) frm.set_value("shipping_address", addr || "");
+				if (!addr) frappe.show_alert({ message: __("{0} has no address yet: add one to ship there", [co]), indicator: "orange" });
+			});
+		},
+	});
+})();
