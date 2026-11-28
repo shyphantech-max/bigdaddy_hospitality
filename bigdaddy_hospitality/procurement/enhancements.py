@@ -1474,3 +1474,22 @@ def possible_supplier_options(company: str | None = None) -> list[dict]:
 	for s in sups:
 		s["lines"] = counts.get(s.name, 0)
 	return sorted(sups, key=lambda s: (-s["lines"], (s.supplier_name or s.name).lower()))
+
+
+@frappe.whitelist()
+def company_addresses(company: str) -> list[dict]:
+	"""Addresses of a company for the RFQ Billing / Shipping Address dropdowns: street, city, PIN and GSTIN."""
+	frappe.has_permission("Company", ptype="select", doc=company, throw=True)  # as ERPNext's company address lookup
+	names = frappe.get_all("Dynamic Link", filters={"parenttype": "Address", "link_doctype": "Company", "link_name": company},
+		pluck="parent")
+	if not names:
+		return []
+	gst = ["bd_gstin"] if frappe.get_meta("Address").has_field("bd_gstin") else []
+	rows = frappe.get_all("Address", filters={"name": ["in", names], "disabled": 0},
+		fields=["name", "address_line1", "city", "pincode", "is_primary_address", "is_shipping_address", *gst],
+		order_by="is_primary_address desc, name asc")
+	out = []
+	for r in rows:
+		where = ", ".join(x for x in (r.address_line1, r.city, r.pincode) if x)
+		out.append({"value": r.name, "description": " · ".join(x for x in (where, r.get("bd_gstin") and f"GSTIN {r.bd_gstin}") if x)})
+	return out

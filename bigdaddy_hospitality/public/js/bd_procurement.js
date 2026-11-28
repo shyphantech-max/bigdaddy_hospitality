@@ -710,7 +710,10 @@ frappe.dom.set_style(`
 
 // ---- Company: a visible dropdown on RFQ, supplier quotation and purchase order (same as the requisition) ----
 (function () {
-	function company_dropdown(frm, fieldname = "company") {
+	// a dropdown arrow inside a Link field; load() gives [{value, description?}] (default: the companies)
+	const companies = () => frappe.db.get_list("Company", { fields: ["name"], limit: 50, order_by: "name asc" })
+		.then((rows) => rows.map((r) => ({ value: r.name })));
+	function company_dropdown(frm, fieldname = "company", load = companies) {
 		const f = frm.fields_dict[fieldname];
 		if (!f || !f.$input || frm.doc.docstatus !== 0 || f.df.read_only) return;
 		const box = f.$input.parent();
@@ -718,7 +721,9 @@ frappe.dom.set_style(`
 		box.css("position", "relative");
 		const btn = $(`<button type="button" class="bd-co-dd" title="${frappe.utils.escape_html(__("Choose company"))}" aria-label="${frappe.utils.escape_html(__("Choose company"))}">
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-			<style>.bd-co-dd{position:absolute;right:44px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--text-muted);padding:4px 6px;border-radius:6px;z-index:2}
+			<style>.bd-co-menu .opt{display:block;min-width:0}.bd-co-menu .opt small{display:block;color:var(--text-muted);font-size:12px;white-space:normal}
+			.bd-co-menu .none{padding:8px 10px;color:var(--text-muted);font-size:13px}
+			.bd-co-dd{position:absolute;right:44px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--text-muted);padding:4px 6px;border-radius:6px;z-index:2}
 			.bd-co-dd:hover{background:var(--fg-hover-color,rgba(0,0,0,.06));color:var(--text-color)}
 			.bd-co-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--popover-bg,var(--card-bg));border:1px solid var(--border-color);border-radius:8px;box-shadow:var(--shadow-md,0 6px 18px rgba(0,0,0,.12));padding:4px;max-height:280px;overflow:auto}
 			.bd-co-menu button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:6px;font-size:13px;color:var(--text-color)}
@@ -730,10 +735,13 @@ frappe.dom.set_style(`
 		btn.on("click", (e) => {
 			e.preventDefault();
 			if (box.find(".bd-co-menu").length) return close();
-			frappe.db.get_list("Company", { fields: ["name"], limit: 50, order_by: "name asc" }).then((rows) => {
+			Promise.resolve(load(frm)).then((rows) => {
 				close();
-				const menu = $(`<div class="bd-co-menu" role="listbox">${rows.map((r) => `<button type="button" role="option" data-v="${frappe.utils.escape_html(r.name)}">
-					<span class="tick">${r.name === frm.doc[fieldname] ? "✓" : ""}</span>${frappe.utils.escape_html(r.name)}</button>`).join("")}</div>`);
+				const esc = frappe.utils.escape_html;
+				const menu = $(`<div class="bd-co-menu" role="listbox">${(rows || []).map((r) => `<button type="button" role="option" data-v="${esc(r.value)}">
+					<span class="tick">${r.value === frm.doc[fieldname] ? "✓" : ""}</span><span class="opt">${esc(r.value)}${
+						r.description ? `<small>${esc(r.description)}</small>` : ""}</span></button>`).join("") ||
+					`<div class="none">${esc(__("Nothing to choose"))}</div>`}</div>`);
 				menu.on("click", "button", (ev) => {
 					const v = ev.currentTarget.dataset.v;
 					close();
@@ -750,8 +758,19 @@ frappe.dom.set_style(`
 	["Request for Quotation", "Supplier Quotation", "Purchase Order"].forEach((dt) => frappe.ui.form.on(dt, {
 		refresh(frm) { if (on()) setTimeout(() => company_dropdown(frm), 0); },
 	}));
-	frappe.ui.form.on("Request for Quotation", { // Address & Contact tab: Shipping Company gets the same dropdown
-		refresh(frm) { if (on()) setTimeout(() => company_dropdown(frm, "bd_shipping_company"), 0); },
+	// Address & Contact tab: Shipping Company and both addresses get the same dropdown; addresses of the RFQ company
+	// (billing) / the shipping company, each with street, city, PIN and GSTIN
+	const addresses = (company) => (frm) => (company(frm)
+		? frappe.xcall("bigdaddy_hospitality.procurement.enhancements.company_addresses", { company: company(frm) }) : []);
+	frappe.ui.form.on("Request for Quotation", {
+		refresh(frm) {
+			if (!on()) return;
+			setTimeout(() => {
+				company_dropdown(frm, "bd_shipping_company");
+				company_dropdown(frm, "billing_address", addresses((f) => f.doc.company));
+				company_dropdown(frm, "shipping_address", addresses((f) => f.doc.bd_shipping_company || f.doc.company));
+			}, 0);
+		},
 	});
 })();
 
