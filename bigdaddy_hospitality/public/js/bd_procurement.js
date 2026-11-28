@@ -1328,46 +1328,42 @@ frappe.dom.set_style(`
 })();
 
 
-// ---- WhatsApp send (RFQ and tender buttons): the supplier's numbers are used automatically (28 Nov) ----
-// r = {text, phones: [{number, label}], supplier_name}. One number: WhatsApp opens at once. Several (Primary and
-// Secondary WhatsApp, contact numbers): pick one or send to each. None: type it, and it can be kept on the supplier.
+// ---- WhatsApp send (RFQ, tender, PO buttons): pick the number from a dropdown (28 Nov) ----
+// r = {text, phones: [{number, label}], supplier_name}. "Send to" lists the supplier's numbers (Primary WhatsApp
+// first, then Secondary, contacts, mobile) and "Another number...", which can be kept on the supplier.
 (function () {
-	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 	const pretty = (n) => (n.length === 12 && n.startsWith("91") ? `+91 ${n.slice(2, 7)} ${n.slice(7)}` : `+${n}`);
 	const wa = (n, text) => window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
-	frappe.dom.set_style(`
-.bd-wa-list{display:flex;flex-direction:column;gap:8px}
-.bd-wa-row{display:flex;align-items:center;gap:12px;border:1px solid var(--border-color);border-radius:10px;padding:10px 12px}
-.bd-wa-row .n{flex:1;min-width:0}.bd-wa-row .n b{display:block;font-weight:500;color:var(--text-color)}
-.bd-wa-row .n small{color:var(--text-muted)}
-.bd-wa-row .go{display:inline-flex;align-items:center;gap:6px;background:#25D366;color:#fff;border:0;border-radius:999px;padding:5px 14px;font-size:var(--text-sm)}
-.bd-wa-row .go:hover{background:#1ebe5b}.bd-wa-row .go.sent{background:var(--bg-gray);color:var(--text-muted)}
-.bd-wa-note{color:var(--text-muted);font-size:var(--text-sm);margin-bottom:10px}`, "bd-wa-send");
+	const digits = (v) => { const n = (v || "").replace(/\D/g, ""); return n.length === 10 ? "91" + n : n; };
 	window.bd_whatsapp_send = function (r, supplier) {
-		const phones = (r.phones && r.phones.length ? r.phones : r.phone ? [{ number: String(r.phone).replace(/\D/g, ""), label: "" }] : []);
-		if (phones.length === 1) return wa(phones[0].number, r.text);
-		if (phones.length > 1) {
-			const d = new frappe.ui.Dialog({ title: __("Send to {0} on WhatsApp", [r.supplier_name || supplier]), fields: [{ fieldname: "list", fieldtype: "HTML" }] });
-			d.fields_dict.list.$wrapper.html(`<div class="bd-wa-note">${esc(__("This supplier has more than one number. Send to one, or to each in turn."))}</div>
-				<div class="bd-wa-list">${phones.map((p, i) => `<div class="bd-wa-row"><span class="n"><b>${esc(pretty(p.number))}</b><small>${esc(p.label || "")}</small></span>
-				<button type="button" class="go" data-i="${i}">${esc(__("Send"))}</button></div>`).join("")}</div>`);
-			d.fields_dict.list.$wrapper.on("click", ".go", (e) => {
-				const p = phones[+e.currentTarget.dataset.i];
-				wa(p.number, r.text);
-				$(e.currentTarget).addClass("sent").text(__("Opened"));
-			});
-			return d.show();
-		}
-		frappe.prompt([
-			{ fieldname: "phone", fieldtype: "Data", options: "Phone", reqd: 1, label: __("WhatsApp number of {0}", [r.supplier_name || supplier]) },
-			{ fieldname: "keep", fieldtype: "Check", default: 1, label: __("Save it as the supplier's WhatsApp number") },
-		], (v) => {
-			const n = (v.phone || "").replace(/\D/g, "");
-			wa(n.length === 10 ? "91" + n : n, r.text);
-			if (v.keep && supplier) {
-				frappe.xcall("bigdaddy_hospitality.procurement.enhancements.save_supplier_whatsapp", { supplier, number: v.phone })
-					.then((saved) => saved && frappe.show_alert({ message: __("Saved on {0}", [r.supplier_name || supplier]), indicator: "green" }));
-			}
-		}, __("No WhatsApp number on the supplier"), __("Open WhatsApp"));
+		const phones = (r.phones && r.phones.length ? r.phones : r.phone ? [{ number: digits(r.phone), label: "" }] : []);
+		const OTHER = __("Another number...");
+		const label = (p) => [p.label, pretty(p.number)].filter(Boolean).join(" · ");
+		const options = phones.map(label).concat([OTHER]);
+		const d = new frappe.ui.Dialog({
+			title: __("WhatsApp {0}", [r.supplier_name || supplier]),
+			fields: [
+				{ fieldname: "send_to", fieldtype: "Select", label: __("Send to"), reqd: 1, options: options.join("\n"),
+					default: options[0], description: phones.length ? __("{0} number(s) on this supplier", [phones.length])
+						: __("No WhatsApp number on this supplier yet") },
+				{ fieldname: "phone", fieldtype: "Data", options: "Phone", label: __("WhatsApp number"),
+					depends_on: `eval:doc.send_to=="${OTHER}"`, mandatory_depends_on: `eval:doc.send_to=="${OTHER}"` },
+				{ fieldname: "keep", fieldtype: "Check", default: 1, label: __("Save it on the supplier (Primary, or Secondary)"),
+					depends_on: `eval:doc.send_to=="${OTHER}"` },
+			],
+			primary_action_label: __("Open WhatsApp"),
+			primary_action(v) {
+				const i = options.indexOf(v.send_to);
+				const n = v.send_to === OTHER ? digits(v.phone) : phones[i] && phones[i].number;
+				if (!n || n.length < 10) return frappe.msgprint(__("Enter a valid WhatsApp number"));
+				wa(n, r.text);
+				d.hide();
+				if (v.send_to === OTHER && v.keep && supplier) {
+					frappe.xcall("bigdaddy_hospitality.procurement.enhancements.save_supplier_whatsapp", { supplier, number: v.phone })
+						.then((saved) => saved && frappe.show_alert({ message: __("Saved on {0}", [r.supplier_name || supplier]), indicator: "green" }));
+				}
+			},
+		});
+		d.show();
 	};
 })();
