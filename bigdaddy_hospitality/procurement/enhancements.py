@@ -404,9 +404,24 @@ def no_repeat_items(doc):
 OLD_TEMPLATE_MARK = ">Required by</th>"  # earlier versions of the BD RFQ e-mail
 
 
+# earlier greeting: the contact's first name ("Dear DEMO,"); now the supplier's name (client, 28 Nov)
+OLD_GREETING = '<p>Dear {{ (contact.first_name if contact and contact.first_name else supplier_name) or "Supplier" }},</p>'
+GREETING = '<p>Dear {{ supplier_name or supplier or "Supplier" }},</p>'
+
+
+def _current_greeting(doc):
+	"""Swap only the greeting line, so other edits made to an RFQ's message are kept."""
+	for f in ("mfs_html", "message_for_supplier"):
+		if OLD_GREETING in (doc.get(f) or ""):
+			doc.set(f, doc.get(f).replace(OLD_GREETING, GREETING))
+
+
 def _current_template(doc):
 	"""Draft RFQ on the BD template still holding an older copy of its text: use the current one (RFQ Deadline column)."""
-	if doc.docstatus != 0 or doc.get("email_template") != RFQ_TEMPLATE:
+	if doc.docstatus != 0:
+		return
+	_current_greeting(doc)
+	if doc.get("email_template") != RFQ_TEMPLATE:
 		return
 	for f in ("mfs_html", "message_for_supplier"):
 		if OLD_TEMPLATE_MARK in (doc.get(f) or ""):
@@ -1217,7 +1232,7 @@ RFQ_TEMPLATE = "BD RFQ to Supplier"
 # ERPNext renders the RFQ e-mail once per supplier with the RFQ's fields at the top level plus supplier,
 # supplier_name, contact, portal_link and user_fullname (no "doc", no frappe helpers).
 RFQ_SUBJECT = "Request for Quotation {{ name }} - {{ company }} (quote by {{ bd_deadline_text }})"
-RFQ_BODY = """<p>Dear {{ (contact.first_name if contact and contact.first_name else supplier_name) or "Supplier" }},</p>
+RFQ_BODY = """<p>Dear {{ supplier_name or supplier or "Supplier" }},</p>
 <p>{{ company }} invites <b>{{ supplier_name }}</b> to quote for the items below against Request for Quotation <b>{{ name }}</b>.
 Please send your best price, GST, delivery lead time, warranty and payment terms <b>on or before {{ bd_deadline_text }}</b>.</p>
 <table style="border-collapse:collapse;width:100%;font-size:13px">
@@ -1328,6 +1343,8 @@ def rfq_email_preview(doc: str | dict, supplier: str | None = None) -> dict:
 		rfq.schedule_date = getdate(rfq.schedule_date)
 	if (rfq.name or "").startswith("new-"):
 		rfq.name = _("(number given on save)")
+	_current_greeting(rfq)  # an open form may still hold the earlier greeting until it is saved
+	rfq.items = [i for i in rfq.items if i.item_code] or rfq.items  # not the empty starter row ("None (None)")
 	if not (rfq.mfs_html if rfq.use_html else rfq.message_for_supplier):
 		return {"empty": _("Choose an e-mail template or write the message.")}
 	out = rfq.supplier_rfq_mail(frappe._dict(row.as_dict()), "#", "#", preview=True)
