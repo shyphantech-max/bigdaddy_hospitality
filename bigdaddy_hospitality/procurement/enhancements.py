@@ -1000,6 +1000,25 @@ def _rfq_layout():
 	frappe.clear_cache(doctype="Request for Quotation")
 
 
+RFQ_SUBMIT_ROLES = ("Purchase User",)  # every purchase executive; ERPNext lets only Purchase Manager submit an RFQ
+
+
+def _rfq_submit_permission() -> list[str]:
+	"""Anyone in purchase may submit an RFQ (client, 28 Nov). Cancelling stays with the Purchase Manager."""
+	from frappe.permissions import setup_custom_perms, update_permission_property
+
+	setup_custom_perms("Request for Quotation")
+	done = []
+	for role in RFQ_SUBMIT_ROLES:
+		name = frappe.db.get_value("Custom DocPerm", {"parent": "Request for Quotation", "role": role, "permlevel": 0}, "name")
+		if name and not frappe.db.get_value("Custom DocPerm", name, "submit"):
+			update_permission_property("Request for Quotation", role, 0, "submit", 1)
+		if name:
+			done.append(role)
+	frappe.clear_cache(doctype="Request for Quotation")
+	return done
+
+
 def _value_permissions() -> list[str]:
 	"""Permission level 1 on Material Request: read for VALUE_READ_ROLES, write for VALUE_WRITE_ROLES."""
 	from frappe.permissions import add_permission, setup_custom_perms
@@ -1067,6 +1086,7 @@ def apply_enhancements(on: int = 1) -> dict:
 	_rfq_address_layout()
 	_grid_layout()
 	out["value_roles"] = _value_permissions()
+	out["rfq_submit"] = _rfq_submit_permission()
 	out["email_templates"] = setup_supplier_templates()
 	out["print_formats"] = setup_print_formats(only=("BD Request for Quotation", "BD Supplier Quotation",
 		"BD Quotation Comparison", "BD Tender", "BD Rate Contract"))
