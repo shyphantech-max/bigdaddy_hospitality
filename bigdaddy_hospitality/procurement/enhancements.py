@@ -777,6 +777,8 @@ def _properties():
 		"Urgent requisitions may be earlier, with a reason and evidence.", "Small Text")
 	# requisition form: no "Items" section heading (the table keeps its label) and no barcode scanner
 	_ps("Material Request", "scan_barcode", "hidden", 1)
+	# no Price List on requisitions (client, 28 Nov): ERPNext still fills the default buying list in the background
+	_ps("Material Request", "buying_price_list", "hidden", 1)
 	# no Download / Upload on the item table for now (client, 27 Nov): turn allow_bulk_edit back on to use them
 	_ps("Material Request", "items", "allow_bulk_edit", 0)
 	# user fields (Requested By, Prepared By ...) show the person's name, not the login e-mail
