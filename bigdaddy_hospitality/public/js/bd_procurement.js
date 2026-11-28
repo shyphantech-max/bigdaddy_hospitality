@@ -1176,3 +1176,17 @@ frappe.dom.set_style(`
 	frappe.ui.form.on("Material Request Item", { item_code: check });
 	frappe.ui.form.on("Request for Quotation Item", { item_code: check });
 })();
+
+
+// ---- RFQ Terms and Conditions editor: only Insert link and Insert image in its toolbar (client, 28 Nov) ----
+(function () {
+	const C = frappe.ui.form.ControlTextEditor;
+	if (!C || C.prototype.__bd_terms_toolbar) return;
+	C.prototype.__bd_terms_toolbar = true;
+	const LIMITED = { "Request for Quotation": ["terms"] };
+	const base = C.prototype.get_toolbar_options;
+	C.prototype.get_toolbar_options = function () {
+		const dt = this.doctype || (this.frm && this.frm.doctype);
+		return (LIMITED[dt] || []).includes(this.df && this.df.fieldname) ? [["link", "image"]] : base.apply(this, arguments);
+	};
+})();
