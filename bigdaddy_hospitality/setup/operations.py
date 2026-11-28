@@ -89,7 +89,8 @@ def setup_requisition_workflow():
 		"condition": cond, "allow_self_approval": self_ok}
 	wf.set("transitions", [
 		t("Draft", "Send for Approval", "Pending Approval", "All", PURCHASE),
-		t("Pending Approval", "Approve", "Approved", "Purchase Manager", PURCHASE, 0),
+		# approvers may approve their own requisitions (client, 28 Nov: the Purchase Head raises and approves PRs)
+		t("Pending Approval", "Approve", "Approved", "Purchase Manager", PURCHASE),
 		t("Pending Approval", "Reject", "Rejected", "Purchase Manager", PURCHASE),
 		t("Rejected", "Revise", "Draft", "All", PURCHASE),
 		t("Draft", "Submit Indent", "Requested", "All", INDENT),

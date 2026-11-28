@@ -80,7 +80,7 @@ def setup_po_workflow():
 		"allow_self_approval": self_ok}
 	wf.set("transitions", [
 		t("Draft", "Send for Approval", "Pending Approval", "Purchase User"),
-		t("Pending Approval", "Approve", "Approved", "Purchase Manager", 0),
+		t("Pending Approval", "Approve", "Approved", "Purchase Manager"),  # own POs too (client, 28 Nov)
 		t("Pending Approval", "Reject", "Rejected", "Purchase Manager"),
 		t("Rejected", "Revise", "Draft", "Purchase User"),
 		t("Approved", "Cancel", "Cancelled", "Purchase Manager"),
