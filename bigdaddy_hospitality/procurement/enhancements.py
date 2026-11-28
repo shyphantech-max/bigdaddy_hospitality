@@ -727,7 +727,7 @@ def _fields() -> dict:
 				read_only=1, fetch_from="company.tax_id"),
 			F(fieldname="bd_shipping_company", label="Shipping Company", fieldtype="Link", options="Company",
 				insert_after="column_break_czul",
-				description="The company receiving the goods (can differ from the billing company); the shipping address is one of its addresses"),
+				description="Who receives the goods (can differ from the billing company)"),
 			F(fieldname="bd_shipping_gstin", label="Shipping GSTIN", fieldtype="Data", insert_after="shipping_address_display",
 				read_only=1, fetch_from="shipping_address.bd_gstin"),
 			F(fieldname="bd_shipping_gst_state", label="Shipping GST State", fieldtype="Data",

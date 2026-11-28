@@ -710,8 +710,8 @@ frappe.dom.set_style(`
 
 // ---- Company: a visible dropdown on RFQ, supplier quotation and purchase order (same as the requisition) ----
 (function () {
-	function company_dropdown(frm) {
-		const f = frm.fields_dict.company;
+	function company_dropdown(frm, fieldname = "company") {
+		const f = frm.fields_dict[fieldname];
 		if (!f || !f.$input || frm.doc.docstatus !== 0 || f.df.read_only) return;
 		const box = f.$input.parent();
 		if (box.find(".bd-co-dd").length) return;
@@ -733,11 +733,11 @@ frappe.dom.set_style(`
 			frappe.db.get_list("Company", { fields: ["name"], limit: 50, order_by: "name asc" }).then((rows) => {
 				close();
 				const menu = $(`<div class="bd-co-menu" role="listbox">${rows.map((r) => `<button type="button" role="option" data-v="${frappe.utils.escape_html(r.name)}">
-					<span class="tick">${r.name === frm.doc.company ? "✓" : ""}</span>${frappe.utils.escape_html(r.name)}</button>`).join("")}</div>`);
+					<span class="tick">${r.name === frm.doc[fieldname] ? "✓" : ""}</span>${frappe.utils.escape_html(r.name)}</button>`).join("")}</div>`);
 				menu.on("click", "button", (ev) => {
 					const v = ev.currentTarget.dataset.v;
 					close();
-					if (v !== frm.doc.company) frm.set_value("company", v);
+					if (v !== frm.doc[fieldname]) frm.set_value(fieldname, v);
 				});
 				box.append(menu);
 				menu.find("button").first().trigger("focus");
@@ -750,6 +750,9 @@ frappe.dom.set_style(`
 	["Request for Quotation", "Supplier Quotation", "Purchase Order"].forEach((dt) => frappe.ui.form.on(dt, {
 		refresh(frm) { if (on()) setTimeout(() => company_dropdown(frm), 0); },
 	}));
+	frappe.ui.form.on("Request for Quotation", { // Address & Contact tab: Shipping Company gets the same dropdown
+		refresh(frm) { if (on()) setTimeout(() => company_dropdown(frm, "bd_shipping_company"), 0); },
+	});
 })();
 
 // ---- RFQ: "Purchase Requisition" field above Company fills the items; ERPNext's "Get Items From" stays too (client, 28 Nov) ----
