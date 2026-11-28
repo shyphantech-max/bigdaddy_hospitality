@@ -42,15 +42,21 @@
 	const CLOSING = /<p>\s*Regards,\s*<br\s*\/?>[\s\S]*?<\/p>\s*$/i;
 	const has_text = (html) => !!frappe.utils.html2text(html || "").trim();
 	const body = (c, r) => (c.__bd_signed ? r.message.replace(CLOSING, "") : r.message);
+	// what an earlier auto-fill left in a restored draft (Frappe brings back the last unsent text when reopened)
+	const OURS = /to quote for the items below|against Request for Quotation/i;
 	async function fill(c, name) {
+		if (c.__bd_filled) return;
+		c.__bd_filled = true;
 		const r = await render(c, name);
 		if (!r) return;
-		const blank = !c.dialog.get_value("use_html") && c.dialog.fields_dict.content.quill?.getLength() <= 1;
-		const rest = blank ? "" : c.get_email_content(); // the signature
+		const rest = (await c.get_signature(c.dialog.get_value("sender") || undefined)) || ""; // the sender's signature only
+		const draft = frappe.utils.html2text(c.get_email_content() || "").replace(frappe.utils.html2text(rest), "").trim();
+		if (draft && !OURS.test(draft)) return; // a message written by hand: keep it ("Use template" is still there)
 		c.__bd_signed = has_text(rest);
 		if (r.use_html) {
 			c.dialog.set_df_property("use_html", "hidden", 0);
 			await c.dialog.set_value("use_html", 1);
+			c.dialog.fields_dict.content.set_value(""); // no stale rich-text copy behind the HTML message
 		}
 		r.message = body(c, r);
 		await c.set_email_content(r.message + rest);
@@ -120,6 +126,15 @@
 			}, 300);
 		};
 	}
+	// a restored draft brings its template name back, and then Frappe offers no template: fill once the values are in
+	const set_values = C.prototype.set_values;
+	C.prototype.set_values = async function () {
+		const out = await set_values.apply(this, arguments);
+		const t = this.frm && AUTO.includes(this.frm.doctype) && !this.is_a_reply
+			&& (this.email_template || this.frm.meta.default_email_template);
+		if (t) await fill(this, t);
+		return out;
+	};
 	const banner = C.prototype.show_template_banner;
 	C.prototype.show_template_banner = function (template_name) {
 		if (this.frm && AUTO.includes(this.frm.doctype) && !this.is_a_reply) return fill(this, template_name);
