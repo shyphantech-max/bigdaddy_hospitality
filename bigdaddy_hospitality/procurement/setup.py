@@ -68,6 +68,8 @@ PURCHASE_USERS = [
 	("purchase@bigdaddy.in", "Purchase Team", "Purchase Executive", "BD Purchase Executive", None),  # role TBC
 	("neha.pednekar@worldwiderealty.in", "Neha Pednekar", "Purchase Executive", "BD Purchase Executive", ["WRE"]),
 	("abhishekjoshi@bigdaddy.in", "Abhishek Joshi", "Purchase Head", "BD Purchase Head", None),
+	("sunil@bigdaddy.in", "Sunil", "Purchase Manager", "BD Purchase Head", None),  # second in command (28 Nov)
+	("purchase@bigdaddystrike.com", "Samir Tewari", "Asst. Purchase Manager", "BD Purchase Executive", ["WRE"]),  # Worldwide operations
 ]
 PURCHASE_HEAD = "abhishekjoshi@bigdaddy.in"
 
@@ -581,14 +583,19 @@ def _purchase_department():
 	return name
 
 
-def apply_users(links_file: str | None = None) -> list[dict]:
-	"""Create / update the purchase team. No e-mail is sent. Activation links go to a 0600 file, not to output."""
+def apply_users(links_file: str | None = None, emails: str | list | None = None) -> list[dict]:
+	"""Create / update the purchase team (or only `emails`: re-saving a user re-applies its role profile).
+	No e-mail is sent. Activation links go to a 0600 file, not to output."""
 	from frappe.permissions import add_user_permission
 
 	dept = _purchase_department()
 	codes = {c["code"]: c["company"] for c in COMPANIES}
 	report, links = [], []
+	only = set(frappe.parse_json(emails) if isinstance(emails, str) and emails.startswith("[") else
+		[emails] if isinstance(emails, str) else emails or [])
 	for email, full_name, designation, profile, company_codes in PURCHASE_USERS:
+		if only and email not in only:
+			continue
 		first, _sp, last = full_name.partition(" ")
 		created = False
 		if frappe.db.exists("User", email):
@@ -619,7 +626,7 @@ def apply_users(links_file: str | None = None) -> list[dict]:
 		report.append({"email": email, "created": created, "profile": profile, "companies": companies})
 	if frappe.db.exists("User", PURCHASE_HEAD):  # the head may be created after the executives in the same run
 		for email, *_rest in PURCHASE_USERS:
-			if email != PURCHASE_HEAD and frappe.db.exists("User", email):
+			if email != PURCHASE_HEAD and (not only or email in only) and frappe.db.exists("User", email):
 				frappe.db.set_value("User", email, "bd_reporting_manager", PURCHASE_HEAD)
 	_write_links(links, links_file)
 	frappe.db.commit()
