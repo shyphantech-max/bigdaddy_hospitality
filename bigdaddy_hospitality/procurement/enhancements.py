@@ -726,8 +726,13 @@ def _fields() -> dict:
 			F(fieldname="bd_company_pan", label="Company PAN", fieldtype="Data", insert_after="bd_billing_gst_state",
 				read_only=1, fetch_from="company.tax_id"),
 			F(fieldname="bd_shipping_company", label="Shipping Company", fieldtype="Link", options="Company",
-				insert_after="column_break_czul",
-				description="Who receives the goods (can differ from the billing company)"),
+				insert_after="column_break_czul"),
+			# Bill To / Ship To layout: a company line on each side, then the address and one card with its GST details
+			F(fieldname="bd_bill_to_col", label="Bill To", fieldtype="Column Break", insert_after="address_and_contact_tab"),
+			F(fieldname="bd_billing_company", label="Billing Company", fieldtype="Data", insert_after="bd_bill_to_col",
+				read_only=1, fetch_from="company.company_name", description="The RFQ's company (Details tab)"),
+			F(fieldname="bd_bill_to_card", label="Bill To", fieldtype="HTML", insert_after="billing_address"),
+			F(fieldname="bd_ship_to_card", label="Ship To", fieldtype="HTML", insert_after="shipping_address"),
 			F(fieldname="bd_shipping_gstin", label="Shipping GSTIN", fieldtype="Data", insert_after="shipping_address_display",
 				read_only=1, fetch_from="shipping_address.bd_gstin"),
 			F(fieldname="bd_shipping_gst_state", label="Shipping GST State", fieldtype="Data",
@@ -932,6 +937,39 @@ def _grid_layout():
 	frappe.clear_cache(doctype=dt)
 
 
+def _rfq_address_layout():
+	"""Address & Contact tab as Bill To | Ship To (client, 28 Nov): the address cards (bd_procurement.js) show the
+	address and its GST details, so the raw display and GST fields are kept (print, e-mail) but hidden."""
+	if not frappe.get_meta("Request for Quotation").has_field("bd_bill_to_card"):
+		return
+	_ps("Request for Quotation", "column_break_czul", "label", "Ship To", "Data")
+	_ps("Request for Quotation", "billing_address", "label", "Billing Address", "Data")
+	_ps("Request for Quotation", "shipping_address", "label", "Shipping Address", "Data")
+	_ps("Request for Quotation", "bd_shipping_company", "description", "Who receives the goods", "Text")
+	for f in ("billing_address_display", "shipping_address_display", "bd_billing_gstin", "bd_billing_gst_state",
+			"bd_company_pan", "bd_shipping_gstin", "bd_shipping_gst_state"):
+		_ps("Request for Quotation", f, "hidden", 1)
+	# the tab in this order (the saved field order lists standard fields only, so new ones land at the end)
+	import json
+
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	frappe.clear_cache(doctype="Request for Quotation")
+	order = [f.fieldname for f in frappe.get_meta("Request for Quotation").fields]
+	tab = ["bd_bill_to_col", "bd_billing_company", "billing_address", "bd_bill_to_card", "billing_address_display",
+		"bd_billing_gstin", "bd_billing_gst_state", "bd_company_pan", "column_break_czul", "bd_shipping_company",
+		"shipping_address", "bd_ship_to_card", "shipping_address_display", "bd_shipping_gstin", "bd_shipping_gst_state"]
+	tab = [f for f in tab if f in order]
+	if "address_and_contact_tab" in order:
+		new = [f for f in order if f not in tab]
+		at = new.index("address_and_contact_tab") + 1
+		new[at:at] = tab
+		if new != order:
+			make_property_setter("Request for Quotation", None, "field_order", json.dumps(new), "Data", for_doctype=True,
+				validate_fields_for_doctype=False)
+	frappe.clear_cache(doctype="Request for Quotation")
+
+
 def _rfq_layout():
 	"""RFQ header: Company / deadline / quotations on the left, dates and status on the right."""
 	import json
@@ -1026,6 +1064,7 @@ def apply_enhancements(on: int = 1) -> dict:
 	_properties()
 	_header_layout()
 	_rfq_layout()
+	_rfq_address_layout()
 	_grid_layout()
 	out["value_roles"] = _value_permissions()
 	out["email_templates"] = setup_supplier_templates()

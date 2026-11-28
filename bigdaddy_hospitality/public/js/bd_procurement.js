@@ -1234,3 +1234,59 @@ frappe.dom.set_style(`
 		},
 	});
 })();
+
+
+// ---- RFQ Address & Contact: a Bill To and a Ship To card (company, address, GST details) (client, 28 Nov) ----
+(function () {
+	const on = () => frappe.boot.bd_features && frappe.boot.bd_features.enabled;
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+	frappe.dom.set_style(`
+.bd-addr{border:1px solid var(--border-color);border-radius:12px;padding:14px 16px;background:var(--card-bg);margin:2px 0 6px}
+.bd-addr .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.bd-addr .co{font-weight:600;color:var(--text-color)}
+.bd-addr .tag{flex:none;font-size:var(--text-xs);padding:2px 9px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted)}
+.bd-addr .tag.diff{background:var(--bg-blue);color:var(--text-on-blue)}
+.bd-addr .ad{color:var(--text-muted);font-size:var(--text-sm);line-height:1.6}
+.bd-addr .gst{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px 16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color)}
+.bd-addr .gst div{min-width:0}
+.bd-addr .gst small{display:block;color:var(--text-muted);font-size:var(--text-xs);margin-bottom:2px}
+.bd-addr .gst b{display:block;font-weight:500;color:var(--text-color);font-size:var(--text-sm);overflow:hidden;text-overflow:ellipsis}
+.bd-addr.empty{border-style:dashed;color:var(--text-muted);font-size:var(--text-sm);background:transparent}`, "bd-rfq-address-cards");
+
+	// the address template's HTML as plain lines (no empty lines, no tags)
+	const lines = (html) => {
+		const text = (html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n");
+		const body = new DOMParser().parseFromString(text, "text/html").body; // inert: nothing in it runs or loads
+		return (body.textContent || "").split("\n").map((l) => l.trim()).filter(Boolean);
+	};
+	const state = (st, gstin) => (st ? st + (gstin && /^\d{2}/.test(gstin) ? ` (${gstin.slice(0, 2)})` : "") : "");
+	function card(company, address, display, items, tag) {
+		if (!address) return `<div class="bd-addr empty">${esc(__("Pick an address above"))}</div>`;
+		const ad = lines(display).map(esc).join("<br>");
+		const gst = items.filter(([, v]) => v).map(([k, v]) => `<div><small>${esc(k)}</small><b title="${esc(v)}">${esc(v)}</b></div>`).join("");
+		return `<div class="bd-addr"><div class="hd"><span class="co">${esc(company || "")}</span>${tag || ""}</div>
+			<div class="ad">${ad || esc(address)}</div>${gst ? `<div class="gst">${gst}</div>` : ""}</div>`;
+	}
+	function render(frm) {
+		if (!on() || !frm.fields_dict.bd_bill_to_card) return;
+		const d = frm.doc, ship_co = d.bd_shipping_company || d.company;
+		frm.fields_dict.bd_bill_to_card.$wrapper.html(card(d.company, d.billing_address, d.billing_address_display, [
+			[__("GSTIN"), d.bd_billing_gstin], [__("GST State"), state(d.bd_billing_gst_state, d.bd_billing_gstin)], [__("PAN"), d.bd_company_pan]]));
+		const tag = d.shipping_address && d.shipping_address === d.billing_address ? `<span class="tag">${esc(__("Same as billing"))}</span>`
+			: ship_co !== d.company ? `<span class="tag diff">${esc(__("Different company"))}</span>` : "";
+		frm.fields_dict.bd_ship_to_card && frm.fields_dict.bd_ship_to_card.$wrapper.html(card(ship_co, d.shipping_address,
+			d.shipping_address_display, [[__("GSTIN"), d.bd_shipping_gstin], [__("GST State"), state(d.bd_shipping_gst_state, d.bd_shipping_gstin)]], tag));
+	}
+	const soon = (frm) => { clearTimeout(frm.__bd_addr_t); frm.__bd_addr_t = setTimeout(() => render(frm), 80); };
+	const h = {
+		refresh: soon,
+		onload(frm) { // a new RFQ gets its company as a default: the fetch only runs when the company changes
+			if (on() && frm.fields_dict.bd_billing_company && frm.doc.company && !frm.doc.bd_billing_company) {
+				frm.doc.bd_billing_company = frm.doc.company;
+			}
+		},
+	};
+	["company", "bd_shipping_company", "billing_address", "shipping_address", "billing_address_display", "shipping_address_display",
+		"bd_billing_gstin", "bd_billing_gst_state", "bd_company_pan", "bd_shipping_gstin", "bd_shipping_gst_state"].forEach((f) => (h[f] = soon));
+	frappe.ui.form.on("Request for Quotation", h);
+})();
