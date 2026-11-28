@@ -96,48 +96,54 @@
 		c.dialog.fields_dict.email_template.set_input(name);
 		c.__bd_tpl = { name, message: c.get_email_content().slice(0, c.get_email_content().length - rest.length), subject: r.subject };
 		follow_recipients(c);
-		if (c.dialog.get_value("use_html")) preview(c, true);
+		if (c.dialog.get_value("use_html")) preview(c);
 		supplier_picker(c);
 	}
 
-	// HTML e-mail: show it as the supplier will see it; "Edit HTML" brings back the code editor
-	// fits the composer's message area (fixed-height window) and scrolls inside, so nothing below is covered
+	// HTML e-mail: shown as the supplier will see it, and typed into right there (no code). The e-mail sits in a
+	// sandboxed frame (nothing in it can run); each edit is copied into the message that is sent.
 	frappe.dom.set_style(`
 .email-composer-message-area [data-slot="html_content"]:has(.bd-mail-pv){display:flex;flex-direction:column;flex:1;min-height:0}
 .email-composer-message-area:has(.bd-mail-pv) > [data-slot="content"]:has(> .hide-control){display:none}
 .email-composer-message-area:has(.bd-pv-on){padding-top:12px}
 .bd-pv-on{display:flex;flex-direction:column;flex:1;min-height:0}
-.bd-mail-pv{display:flex;flex-direction:column;border:1px solid var(--border-color);border-radius:10px;overflow:hidden;background:#fff}
-.bd-pv-on > .bd-mail-pv{flex:1;min-height:0}
-.bd-mail-pv-bar{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;
- background:var(--subtle-fg,var(--control-bg));border-bottom:1px solid var(--border-color);font-size:var(--text-sm);color:var(--text-muted)}
-.bd-mail-pv-bar a{cursor:pointer;color:var(--text-color);font-weight:500;white-space:nowrap}
-.bd-mail-pv iframe{display:block;flex:1;min-height:0;width:100%;border:0;background:#fff}
 .bd-pv-on > .form-group{display:none}
-.frappe-control:not(.bd-pv-on) > .bd-mail-pv{margin:0 0 8px;border-radius:8px}
-.frappe-control:not(.bd-pv-on) > .bd-mail-pv iframe{display:none}
-.frappe-control:not(.bd-pv-on) > .bd-mail-pv .bd-mail-pv-bar{border-bottom:0}`, "bd-mail-preview");
+.bd-mail-pv{display:flex;flex-direction:column;flex:1;min-height:0;border:1px solid var(--border-color);border-radius:10px;overflow:hidden;background:#fff}
+.bd-mail-pv:focus-within{border-color:var(--gray-400,#c0c6cc)}
+.bd-mail-pv iframe{display:block;flex:1;min-height:0;width:100%;border:0;background:#fff}`, "bd-mail-preview");
+	function sync(c, d) {
+		clearTimeout(c.__bd_pv_t);
+		c.__bd_pv_t = null;
+		const f = c.dialog.fields_dict.html_content;
+		if (f && d && d.body) f.set_value(d.body.innerHTML);
+	}
 	function draw(c) {
 		const f = c.dialog.fields_dict.html_content, frame = f && f.$wrapper.find(".bd-mail-pv iframe")[0];
 		if (!frame) return;
-		// no scripts run in the preview (sandbox); it fills the message area and scrolls inside
+		frame.onload = () => {
+			const d = frame.contentDocument;
+			if (!d || !d.body) return;
+			c.__bd_pv_doc = d;
+			d.body.contentEditable = "true";
+			d.body.spellcheck = true;
+			d.addEventListener("input", () => {
+				clearTimeout(c.__bd_pv_t);
+				c.__bd_pv_t = setTimeout(() => sync(c, d), 250);
+			});
+			d.addEventListener("focusout", () => c.__bd_pv_t && sync(c, d));
+		};
 		frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:16px 18px;font:14px/1.55 -apple-system,
-			BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f272e}p{margin:0 0 12px}table{max-width:100%}
-			body>:first-child{margin-top:0}</style></head><body>${c.get_email_content()}</body></html>`;
+			BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f272e;min-height:calc(100vh - 34px);outline:none;
+			cursor:text}p{margin:0 0 12px}table{max-width:100%}body>:first-child{margin-top:0}</style></head><body>${c.get_email_content()}</body></html>`;
 	}
-	function preview(c, on) {
+	function preview(c) {
 		const f = c.dialog.fields_dict.html_content;
 		if (!f) return;
-		let $pv = f.$wrapper.children(".bd-mail-pv");
-		if (!$pv.length) {
-			$pv = $(`<div class="bd-mail-pv"><div class="bd-mail-pv-bar"><span>${__("Preview: as the supplier will see it")}</span>
-				<a class="bd-mail-pv-edit"></a></div><iframe sandbox title="${__("E-mail preview")}"></iframe></div>`);
-			f.$wrapper.prepend($pv);
-			$pv.on("click", ".bd-mail-pv-edit", () => preview(c, !f.$wrapper.hasClass("bd-pv-on")));
+		if (!f.$wrapper.children(".bd-mail-pv").length) {
+			f.$wrapper.prepend(`<div class="bd-mail-pv"><iframe sandbox="allow-same-origin" title="${frappe.utils.escape_html(__("E-mail"))}"></iframe></div>`);
 		}
-		f.$wrapper.toggleClass("bd-pv-on", on);
-		$pv.find(".bd-mail-pv-edit").text(on ? __("Edit HTML") : __("Show preview"));
-		if (on) draw(c);
+		f.$wrapper.addClass("bd-pv-on");
+		draw(c);
 	}
 	// To changed while the template text is untouched: render it again for the supplier now addressed
 	function follow_recipients(c) {
@@ -261,6 +267,7 @@
 	}
 	const send_email = C.prototype.send_email;
 	C.prototype.send_email = function (btn, form_values, selected_attachments, print_html, print_format, letterhead) {
+		if (this.__bd_pv_t) sync(this, this.__bd_pv_doc); // the last words typed in the e-mail
 		if (!this.__bd_bulk) return send_email.apply(this, arguments);
 		if (this.frm && !frappe.model.can_email(this.doc.doctype, this.frm)) {
 			return frappe.msgprint(__("You are not allowed to send emails related to this document"));
