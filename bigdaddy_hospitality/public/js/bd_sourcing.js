@@ -11,15 +11,16 @@
 	}
 
 	// ---------------------------------------------------------------- RFQ
-	// no "Tools" menu on draft RFQs (client, 28 Nov): ERPNext's Link to Material Requests / Get Suppliers. ERPNext adds
-	// them after these handlers run, so the form skips the group instead of removing it. Submitted RFQs keep Tools.
+	// draft RFQs: "Tools" holds only Get Suppliers (add suppliers by Supplier Group / Tag); Link to Material Requests
+	// is left out (client, 28 Nov). ERPNext adds these after these handlers run, so the form skips them instead of
+	// removing them. Submitted RFQs keep the full Tools menu.
 	frappe.ui.form.on("Request for Quotation", {
 		setup(frm) {
 			if (frm.__bd_no_tools) return;
 			frm.__bd_no_tools = true;
 			const add = frm.add_custom_button;
 			frm.add_custom_button = function (label, click, group) {
-				if (group === __("Tools") && frm.doc.docstatus === 0) return $();
+				if (group === __("Tools") && frm.doc.docstatus === 0 && label !== __("Get Suppliers")) return $();
 				return add.apply(this, arguments);
 			};
 		},
