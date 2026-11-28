@@ -4,11 +4,8 @@
 	const has = (r) => (frappe.user_roles || []).includes(r);
 	const head = () => has("BD Purchase Head") || has("System Manager");
 
-	function whatsapp(phone, text) {
-		const digits = (phone || "").replace(/[^0-9]/g, "");
-		const to = digits.length === 10 ? "91" + digits : digits;
-		window.open(`https://wa.me/${to}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
-	}
+	// the supplier's WhatsApp numbers (Primary / Secondary WhatsApp, contacts, mobile); sending: window.bd_whatsapp_send
+	const numbers = (supplier) => frappe.xcall("bigdaddy_hospitality.procurement.enhancements.supplier_whatsapp_numbers", { supplier });
 
 	// ---------------------------------------------------------------- RFQ
 	// draft RFQs: "Tools" holds only Get Suppliers (add suppliers by Supplier Group / Tag); Link to Material Requests
@@ -223,19 +220,15 @@
 			(frappe.boot.bd_features && frappe.boot.bd_features.enabled ? [] : frm.doc.suppliers || []).forEach((s) => {
 				if (!s.supplier) return; // with the enhancements on, the WhatsApp buttons sit on the suppliers table
 				frm.add_custom_button(s.supplier_name || s.supplier, () => {
-					frappe.db.get_value("Supplier", s.supplier, "mobile_no").then((r) => {
-						const phone = r.message && r.message.mobile_no;
-						if (!phone) return frappe.msgprint(__("No mobile number on {0}", [s.supplier]));
+					numbers(s.supplier).then((phones) => {
 						const items = (frm.doc.items || []).map((i) => `- ${i.item_name || i.item_code}: ${i.qty} ${i.uom}`).join("\n");
-						whatsapp(
-							phone,
-							__("Dear {0},\nRequest for Quotation {1}. Please quote by {2} for:\n{3}\nThank you.", [
+						window.bd_whatsapp_send({ phones, supplier_name: s.supplier_name || s.supplier,
+							text: __("Dear {0},\nRequest for Quotation {1}. Please quote by {2} for:\n{3}\nThank you.", [
 								s.supplier_name || s.supplier,
 								frm.doc.name,
 								frappe.datetime.str_to_user(frm.doc.bd_submission_deadline || frm.doc.schedule_date || ""),
 								items,
-							])
-						);
+							]) }, s.supplier);
 					});
 				}, __("WhatsApp"));
 			});
@@ -297,13 +290,10 @@
 			}
 			if (frm.doc.supplier && frm.doc.docstatus === 1) {
 				frm.add_custom_button(__("WhatsApp Supplier"), () => {
-					frappe.db.get_value("Supplier", frm.doc.supplier, "mobile_no").then((r) => {
-						const phone = r.message && r.message.mobile_no;
-						if (!phone) return frappe.msgprint(__("No mobile number on {0}", [frm.doc.supplier]));
-						whatsapp(phone, __("Dear {0},\nPurchase Order {1} dated {2}, value {3}, has been issued. The signed PDF follows by e-mail.", [
+					numbers(frm.doc.supplier).then((phones) => window.bd_whatsapp_send({ phones, supplier_name: frm.doc.supplier_name,
+						text: __("Dear {0},\nPurchase Order {1} dated {2}, value {3}, has been issued. The signed PDF follows by e-mail.", [
 							frm.doc.supplier_name, frm.doc.name, frappe.datetime.str_to_user(frm.doc.transaction_date),
-							format_currency(frm.doc.grand_total, frm.doc.currency)]));
-					});
+							format_currency(frm.doc.grand_total, frm.doc.currency)]) }, frm.doc.supplier));
 				});
 			}
 		},
@@ -336,16 +326,8 @@
 	const WA_ICON = `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M.057 24l1.687-6.163a11.867 11.867 0 01-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.817 11.817 0 018.413 3.488 11.824 11.824 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>`;
 
 	function open_whatsapp(frm, supplier) {
-		frappe.xcall("bigdaddy_hospitality.procurement.enhancements.rfq_whatsapp", { rfq: frm.doc.name, supplier }).then((r) => {
-			const go = (phone) => {
-				const digits = (phone || "").replace(/\D/g, "");
-				const to = digits.length === 10 ? "91" + digits : digits;
-				window.open(`https://wa.me/${to}?text=${encodeURIComponent(r.text)}`, "_blank", "noopener");
-			};
-			if (r.phone) return go(r.phone);
-			frappe.prompt({ fieldname: "phone", fieldtype: "Data", options: "Phone", reqd: 1, label: __("WhatsApp number of {0}", [r.supplier_name]) },
-				(v) => go(v.phone), __("No mobile number on the supplier"), __("Open WhatsApp"));
-		});
+		frappe.xcall("bigdaddy_hospitality.procurement.enhancements.rfq_whatsapp", { rfq: frm.doc.name, supplier })
+			.then((r) => window.bd_whatsapp_send(r, supplier)); // numbers from the supplier (bd_procurement.js)
 	}
 
 	function render_whatsapp(frm) {

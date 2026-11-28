@@ -763,6 +763,10 @@ def _fields() -> dict:
 		],
 		"Supplier Quotation Item": [dict(f) for f in SETUP_FIELDS["Supplier Quotation Item"]],
 		"Supplier": [_from_setup("Supplier", "bd_rating", insert_after="supplier_name"),
+			F(fieldname="bd_whatsapp_primary", label="WhatsApp (Primary)", fieldtype="Data", options="Phone",
+				insert_after="mobile_no", description="Used first by the WhatsApp buttons on RFQs and tenders"),
+			F(fieldname="bd_whatsapp_secondary", label="WhatsApp (Secondary)", fieldtype="Data", options="Phone",
+				insert_after="bd_whatsapp_primary"),
 			F(fieldname="bd_approval_status", label="Approval", fieldtype="Select", options="Approved\nPending Approval\nRejected",
 				insert_after="bd_supplier_status", read_only=1, in_list_view=1, in_standard_filter=1, no_copy=1,
 				description="Approved when added on the full form; suppliers added from an RFQ wait for the Purchase Head."),
@@ -1349,20 +1353,78 @@ def setup_supplier_templates() -> list[str]:
 	return made
 
 
+PHONE_IN_TEXT = re.compile(r"\+?\d[\d\s-]{8,}\d")  # a phone number typed into a contact's name
+
+
+def _wa_digits(number) -> str:
+	"""A number as wa.me wants it: country code and digits (10-digit Indian numbers get 91)."""
+	digits = re.sub(r"\D", "", number or "")
+	if len(digits) == 11 and digits.startswith("0"):
+		digits = digits[1:]
+	if len(digits) == 10:
+		digits = "91" + digits
+	return digits if 10 <= len(digits) <= 15 else ""
+
+
+def whatsapp_numbers(supplier: str, contact: str | None = None) -> list[dict]:
+	"""Every WhatsApp-able number of a supplier, best first: its Primary and Secondary WhatsApp, then the RFQ row's
+	contact and the supplier's other contacts (mobile, phone, phone list, or a number typed as the contact's name),
+	then the supplier's mobile. Repeats are dropped."""
+	found = []
+
+	def add(number, label):
+		d = _wa_digits(number)
+		if d and d not in {f["number"] for f in found}:
+			found.append({"number": d, "label": label})
+
+	meta = frappe.get_meta("Supplier")
+	wa = [f for f in ("bd_whatsapp_primary", "bd_whatsapp_secondary") if meta.has_field(f)]
+	sup = frappe.db.get_value("Supplier", supplier, ["mobile_no", *wa], as_dict=True) or frappe._dict()
+	add(sup.get("bd_whatsapp_primary"), _("Primary WhatsApp"))
+	add(sup.get("bd_whatsapp_secondary"), _("Secondary WhatsApp"))
+	others = [c for c, in frappe.db.sql("""select c.name from `tabContact` c
+		join `tabDynamic Link` l on l.parent = c.name and l.parenttype = 'Contact'
+		where l.link_doctype = 'Supplier' and l.link_name = %s order by c.is_primary_contact desc, c.creation""", supplier)]
+	for c in ([contact] if contact else []) + [c for c in others if c != contact]:
+		d = frappe.db.get_value("Contact", c, ["first_name", "last_name", "full_name", "mobile_no", "phone"], as_dict=True)
+		if not d:
+			continue
+		who = _("Contact {0}").format(d.full_name or c)
+		add(d.mobile_no, who)
+		add(d.phone, who)
+		for p in frappe.get_all("Contact Phone", {"parent": c, "parenttype": "Contact"}, ["phone"],
+				order_by="is_primary_mobile_no desc, idx asc"):
+			add(p.phone, who)
+		for m in PHONE_IN_TEXT.findall(f"{d.first_name or ''} {d.last_name or ''}"):
+			add(m, who)
+	add(sup.get("mobile_no"), _("Supplier mobile"))
+	return found
+
+
 def _whatsapp_number(rfq, supplier) -> str:
 	row = next((s for s in rfq.suppliers if s.supplier == supplier), None)
-	number = None
-	if row and row.get("contact"):
-		number = frappe.db.get_value("Contact", row.contact, "mobile_no") or frappe.db.get_value("Contact", row.contact, "phone")
-	if not number:
-		number = frappe.db.get_value("Supplier", supplier, "mobile_no")
-	if not number:
-		hit = frappe.db.sql("""select coalesce(nullif(c.mobile_no, ''), c.phone) from `tabContact` c
-			join `tabDynamic Link` l on l.parent = c.name and l.parenttype = 'Contact'
-			where l.link_doctype = 'Supplier' and l.link_name = %s order by c.is_primary_contact desc limit 1""", supplier)
-		number = hit[0][0] if hit else None
-	digits = re.sub(r"\D", "", number or "")
-	return ("91" + digits) if len(digits) == 10 else digits
+	nums = whatsapp_numbers(supplier, row.get("contact") if row else None)
+	return nums[0]["number"] if nums else ""
+
+
+@frappe.whitelist()
+def save_supplier_whatsapp(supplier: str, number: str) -> str:
+	"""A number typed when sending on WhatsApp becomes the supplier's Primary WhatsApp (or Secondary when Primary is
+	taken). Purchase staff may not edit suppliers, so only these two fields are written."""
+	frappe.has_permission("Supplier", "read", doc=supplier, throw=True)
+	if not ({"Purchase User", "Purchase Manager", "System Manager"} & set(frappe.get_roles())):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	d = _wa_digits(number)
+	if not d or not frappe.get_meta("Supplier").has_field("bd_whatsapp_primary"):
+		return ""
+	cur = frappe.db.get_value("Supplier", supplier, ["bd_whatsapp_primary", "bd_whatsapp_secondary"], as_dict=True)
+	if d in {_wa_digits(cur.bd_whatsapp_primary), _wa_digits(cur.bd_whatsapp_secondary)}:
+		return d
+	field = "bd_whatsapp_primary" if not cur.bd_whatsapp_primary else "bd_whatsapp_secondary" if not cur.bd_whatsapp_secondary else None
+	if field:
+		frappe.db.set_value("Supplier", supplier, field, "+" + d)
+		frappe.get_doc("Supplier", supplier).add_comment("Info", _("WhatsApp number {0} saved while sending").format("+" + d))
+	return d
 
 
 @frappe.whitelist()
@@ -1394,7 +1456,9 @@ def rfq_whatsapp(rfq: str, supplier: str) -> dict:
 		lines += ["", _("Please quote on or before {0}.").format(formatdate(doc.bd_submission_deadline))]
 	lines += ["", _("RFQ (PDF): {0}").format(pdf), "", _("Regards,"), frappe.utils.get_fullname(), doc.company]
 	doc.add_comment("Info", _("WhatsApp message prepared for {0}").format(name))
-	return {"phone": _whatsapp_number(doc, supplier), "text": "\n".join(lines), "supplier_name": name, "pdf": pdf}
+	phones = whatsapp_numbers(supplier, row.get("contact"))
+	return {"phone": phones[0]["number"] if phones else "", "phones": phones, "text": "\n".join(lines),
+		"supplier_name": name, "pdf": pdf}
 
 
 @frappe.whitelist()
@@ -1529,3 +1593,10 @@ def group_addresses(first: str | None = None) -> list[dict]:
 			out.append({**a, "group": co, "label": a["value"].removeprefix(co + " - ").removesuffix("-Billing")
 				.removesuffix("-Shipping") or a["value"]})
 	return out
+
+
+@frappe.whitelist()
+def supplier_whatsapp_numbers(supplier: str) -> list[dict]:
+	"""The supplier's WhatsApp numbers (see whatsapp_numbers), for buttons that build their own message."""
+	frappe.has_permission("Supplier", "read", doc=supplier, throw=True)
+	return whatsapp_numbers(supplier)

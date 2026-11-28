@@ -360,8 +360,6 @@ def tender_whatsapp(tender: str, supplier: str) -> dict:
 	"""wa.me invitation: personalised text with a share-key link to the tender PDF (no WhatsApp API)."""
 	from urllib.parse import quote
 
-	from bigdaddy_hospitality.procurement.enhancements import _whatsapp_number
-
 	doc = frappe.get_doc("BD Tender", tender)
 	doc.check_permission("read")
 	if supplier not in {s.supplier for s in doc.suppliers}:
@@ -380,5 +378,8 @@ def tender_whatsapp(tender: str, supplier: str) -> dict:
 		lines.append(_("EMD: {0}").format(frappe.format(doc.emd_amount, "Currency")))
 	lines += ["", _("Tender document (PDF): {0}").format(pdf), "", _("Regards,"), frappe.utils.get_fullname(), doc.company]
 	doc.add_comment("Info", _("WhatsApp invitation prepared for {0}").format(name))
-	phone = _whatsapp_number(frappe._dict(suppliers=[frappe._dict(supplier=supplier, contact=None)]), supplier)
-	return {"phone": phone, "text": "\n".join(lines), "supplier_name": name, "pdf": pdf}
+	from bigdaddy_hospitality.procurement.enhancements import whatsapp_numbers
+
+	phones = whatsapp_numbers(supplier)
+	return {"phone": phones[0]["number"] if phones else "", "phones": phones, "text": "\n".join(lines),
+		"supplier_name": name, "pdf": pdf}

@@ -101,15 +101,8 @@ frappe.ui.form.on("BD Tender", {
 		frm.dashboard.set_headline(html);
 	},
 	whatsapp(frm, supplier) {
-		frappe.xcall(`${BD_C}.tender_whatsapp`, { tender: frm.doc.name, supplier }).then((r) => {
-			const go = (phone) => {
-				const digits = (phone || "").replace(/\D/g, "");
-				window.open(`https://wa.me/${digits.length === 10 ? "91" + digits : digits}?text=${encodeURIComponent(r.text)}`, "_blank", "noopener");
-			};
-			if (r.phone) return go(r.phone);
-			frappe.prompt({ fieldname: "phone", fieldtype: "Data", options: "Phone", reqd: 1, label: __("WhatsApp number of {0}", [r.supplier_name]) },
-				(v) => go(v.phone), __("No mobile number on the supplier"), __("Open WhatsApp"));
-		});
+		frappe.xcall(`${BD_C}.tender_whatsapp`, { tender: frm.doc.name, supplier })
+			.then((r) => window.bd_whatsapp_send(r, supplier)); // numbers from the supplier (bd_procurement.js)
 	},
 	record_bid(frm) {
 		const d = new frappe.ui.Dialog({
