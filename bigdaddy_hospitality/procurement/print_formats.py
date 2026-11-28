@@ -93,9 +93,9 @@ FORMATS = {
  <div><div class="bdp-l">Against Requisition</div><div class="bdp-v">{{ doc.items|map(attribute="material_request")|select|unique|join(", ") }}</div>
  <div class="bdp-l">Payment Terms</div><div class="bdp-v">{{ doc.get("bd_payment_terms") or "As per quotation" }}</div></div></div>
 <div>{{ doc.message_for_supplier or "" }}</div>
-<table class="bdp-t"><tr><th>#</th><th>Code</th><th>Item / Specification</th><th>UOM</th><th class="r">Qty</th><th>Required By</th><th>Delivery Location</th><th class="r">Your Rate</th></tr>
+<table class="bdp-t"><tr><th>#</th><th>Code</th><th>Item / Specification</th><th>UOM</th><th class="r">Qty</th><th>RFQ Deadline</th><th>Delivery Location</th><th class="r">Your Rate</th></tr>
 {% for i in doc.items %}<tr><td>{{ i.idx }}</td><td>{{ i.item_code }}</td><td><b>{{ i.item_name }}</b>{% if i.description and i.description != i.item_name %}<br>{{ i.description }}{% endif %}</td>
-<td>{{ i.uom }}</td><td class="r">{{ i.get_formatted("qty") }}</td><td>{{ frappe.utils.formatdate(i.schedule_date) }}</td><td>{{ i.warehouse or "" }}</td><td></td></tr>
+<td>{{ i.uom }}</td><td class="r">{{ i.get_formatted("qty") }}</td><td>{{ frappe.utils.formatdate(doc.bd_submission_deadline or i.schedule_date) }}</td><td>{{ i.warehouse or "" }}</td><td></td></tr>
 {%- set _spec = [("Technical Specifications", i.get("bd_technical_specifications")), ("Brand", i.get("bd_brand")), ("Model", i.get("bd_model")),
 	("Size / Dimensions", i.get("bd_size_dimensions")), ("Material & Quality", i.get("bd_material_quality")),
 	("Instructions", i.get("bd_additional_instructions"))] -%}
