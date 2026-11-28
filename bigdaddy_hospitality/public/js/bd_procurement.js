@@ -713,7 +713,8 @@ frappe.dom.set_style(`
 	// a dropdown arrow inside a Link field; load() gives [{value, description?}] (default: the companies)
 	const companies = () => frappe.db.get_list("Company", { fields: ["name"], limit: 50, order_by: "name asc" })
 		.then((rows) => rows.map((r) => ({ value: r.name })));
-	function company_dropdown(frm, fieldname = "company", load = companies) {
+	// rows may carry a group (a heading is shown when it changes); pick(frm, value, row) replaces set_value
+	function company_dropdown(frm, fieldname = "company", load = companies, pick = null) {
 		const f = frm.fields_dict[fieldname];
 		if (!f || !f.$input || frm.doc.docstatus !== 0 || f.df.read_only) return;
 		const box = f.$input.parent();
@@ -723,9 +724,11 @@ frappe.dom.set_style(`
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
 			<style>.bd-co-menu .opt{display:block;min-width:0}.bd-co-menu .opt small{display:block;color:var(--text-muted);font-size:12px;white-space:normal}
 			.bd-co-menu .none{padding:8px 10px;color:var(--text-muted);font-size:13px}
+			.bd-co-menu .grp{padding:10px 10px 4px;color:var(--text-muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+			.bd-co-menu .grp:not(:first-child){border-top:1px solid var(--border-color);margin-top:4px}
 			.bd-co-dd{position:absolute;right:44px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--text-muted);padding:4px 6px;border-radius:6px;z-index:2}
 			.bd-co-dd:hover{background:var(--fg-hover-color,rgba(0,0,0,.06));color:var(--text-color)}
-			.bd-co-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--popover-bg,var(--card-bg));border:1px solid var(--border-color);border-radius:8px;box-shadow:var(--shadow-md,0 6px 18px rgba(0,0,0,.12));padding:4px;max-height:280px;overflow:auto}
+			.bd-co-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--popover-bg,var(--card-bg));border:1px solid var(--border-color);border-radius:8px;box-shadow:var(--shadow-md,0 6px 18px rgba(0,0,0,.12));padding:4px;max-height:360px;overflow:auto}
 			.bd-co-menu button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:6px;font-size:13px;color:var(--text-color)}
 			.bd-co-menu button:hover,.bd-co-menu button:focus{background:var(--fg-hover-color,rgba(0,0,0,.06));outline:none}
 			.bd-co-menu .tick{width:14px;color:var(--primary)}</style>`);
@@ -738,14 +741,19 @@ frappe.dom.set_style(`
 			Promise.resolve(load(frm)).then((rows) => {
 				close();
 				const esc = frappe.utils.escape_html;
-				const menu = $(`<div class="bd-co-menu" role="listbox">${(rows || []).map((r) => `<button type="button" role="option" data-v="${esc(r.value)}">
-					<span class="tick">${r.value === frm.doc[fieldname] ? "✓" : ""}</span><span class="opt">${esc(r.value)}${
-						r.description ? `<small>${esc(r.description)}</small>` : ""}</span></button>`).join("") ||
-					`<div class="none">${esc(__("Nothing to choose"))}</div>`}</div>`);
+				let last = null;
+				const menu = $(`<div class="bd-co-menu" role="listbox">${(rows || []).map((r, i) => {
+					const head = r.group && r.group !== last ? `<div class="grp">${esc(r.group)}</div>` : "";
+					last = r.group || last;
+					return `${head}<button type="button" role="option" data-i="${i}">
+					<span class="tick">${r.value === frm.doc[fieldname] ? "✓" : ""}</span><span class="opt">${esc(r.label || r.value)}${
+						r.description ? `<small>${esc(r.description)}</small>` : ""}</span></button>`;
+				}).join("") || `<div class="none">${esc(__("Nothing to choose"))}</div>`}</div>`);
 				menu.on("click", "button", (ev) => {
-					const v = ev.currentTarget.dataset.v;
+					const row = rows[+ev.currentTarget.dataset.i];
 					close();
-					if (v !== frm.doc[fieldname]) frm.set_value(fieldname, v);
+					if (pick) pick(frm, row.value, row);
+					else if (row.value !== frm.doc[fieldname]) frm.set_value(fieldname, row.value);
 				});
 				box.append(menu);
 				menu.find("button").first().trigger("focus");
@@ -760,6 +768,13 @@ frappe.dom.set_style(`
 	}));
 	// Address & Contact tab: Shipping Company and both addresses get the same dropdown; addresses of the RFQ company
 	// (billing) / the shipping company, each with street, city, PIN and GSTIN
+	// the address first, then its company: the Shipping Company handler keeps an address that belongs to the company
+	const ship_to = (frm, value, row) => {
+		if (value === frm.doc.shipping_address && row.group === (frm.doc.bd_shipping_company || frm.doc.company)) return;
+		frm.set_value("shipping_address", value).then(() => {
+			if (row.group && row.group !== frm.doc.bd_shipping_company) frm.set_value("bd_shipping_company", row.group);
+		});
+	};
 	const addresses = (company) => (frm) => (company(frm)
 		? frappe.xcall("bigdaddy_hospitality.procurement.enhancements.company_addresses", { company: company(frm) }) : []);
 	frappe.ui.form.on("Request for Quotation", {
@@ -768,7 +783,9 @@ frappe.dom.set_style(`
 			setTimeout(() => {
 				company_dropdown(frm, "bd_shipping_company");
 				company_dropdown(frm, "billing_address", addresses((f) => f.doc.company));
-				company_dropdown(frm, "shipping_address", addresses((f) => f.doc.bd_shipping_company || f.doc.company));
+				// Shipping Address: every site of every group company (grouped); picking one also sets Shipping Company
+				company_dropdown(frm, "shipping_address", (f) => frappe.xcall(
+					"bigdaddy_hospitality.procurement.enhancements.group_addresses", { first: f.doc.company }), ship_to);
 			}, 0);
 		},
 	});

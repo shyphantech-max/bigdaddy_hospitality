@@ -446,7 +446,7 @@ boot_session = f"{_P}.context.boot_session"
 scheduler_events.setdefault("hourly", []).append(f"{_P}.approval.escalate_urgent")
 scheduler_events.setdefault("daily", []).append(f"{_P}.assignment.mark_overdue")
 after_migrate = [after_migrate, f"{_P}.setup.after_migrate"]
-app_include_js.append("/assets/bigdaddy_hospitality/js/bd_procurement.js?v=62")
+app_include_js.append("/assets/bigdaddy_hospitality/js/bd_procurement.js?v=63")
 for _dt, _js in (("Material Request", "public/js/bd_requisition.js"), ("Request for Quotation", "public/js/bd_sourcing.js"),
 		("Supplier Quotation", "public/js/bd_sourcing.js"), ("Supplier", "public/js/bd_sourcing.js"),
 		("Purchase Order", "public/js/bd_sourcing.js")):

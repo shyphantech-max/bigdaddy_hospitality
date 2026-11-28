@@ -1493,3 +1493,17 @@ def company_addresses(company: str) -> list[dict]:
 		where = ", ".join(x for x in (r.address_line1, r.city, r.pincode) if x)
 		out.append({"value": r.name, "description": " · ".join(x for x in (where, r.get("bd_gstin") and f"GSTIN {r.bd_gstin}") if x)})
 	return out
+
+
+@frappe.whitelist()
+def group_addresses(first: str | None = None) -> list[dict]:
+	"""RFQ Shipping Address dropdown: the addresses of every group company the user may choose, grouped by company
+	(the RFQ's company first). Each row's group is its company, which becomes the Shipping Company."""
+	companies = frappe.get_list("Company", pluck="name", order_by="name asc")  # user permissions apply
+	companies.sort(key=lambda c: c != first)
+	out = []
+	for co in companies:
+		for a in company_addresses(co):
+			out.append({**a, "group": co, "label": a["value"].removeprefix(co + " - ").removesuffix("-Billing")
+				.removesuffix("-Shipping") or a["value"]})
+	return out
