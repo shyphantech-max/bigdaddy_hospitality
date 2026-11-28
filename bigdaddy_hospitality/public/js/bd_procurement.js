@@ -752,16 +752,11 @@ frappe.dom.set_style(`
 	}));
 })();
 
-// ---- RFQ: "Purchase Requisition" field above Company fills the items; "Get Items From" hidden ----
+// ---- RFQ: "Purchase Requisition" field above Company fills the items; ERPNext's "Get Items From" stays too (client, 28 Nov) ----
 (function () {
 	const on = () => frappe.boot.bd_features && frappe.boot.bd_features.enabled;
 	const MAP = "erpnext.stock.doctype.material_request.material_request.make_request_for_quotation";
 	const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
-
-	function hide_get_items(frm) {
-		["Material Request", "Opportunity", "Possible Supplier"].forEach((b) => frm.remove_custom_button(__(b), __("Get Items From")));
-		$(frm.page.wrapper).find(`.inner-group-button[data-label="${encodeURIComponent(__("Get Items From"))}"]`).remove();
-	}
 
 	frappe.dom.set_style(`
 .bd-rq{margin:26px 0 14px;border:1px solid var(--border-color);border-radius:10px;padding:10px 14px;font-size:var(--text-sm);line-height:1.6;background:var(--card-bg)}
@@ -884,10 +879,15 @@ frappe.dom.set_style(`
 		},
 		refresh(frm) {
 			if (!on()) return;
-			hide_get_items(frm);
-			setTimeout(() => hide_get_items(frm), 300); // ERPNext adds the group on every refresh
 			summary(frm);
 			lock_items(frm);
+		},
+		validate(frm) {
+			// items pulled with Get Items From > Material Request: their requisition fills the (mandatory) header field
+			// before the form's mandatory check. Set on the doc, not set_value: the field's handler would re-fill the items.
+			if (!on() || frm.doc.bd_rfq_source === "Direct" || frm.doc.bd_material_request) return;
+			const mrs = [...new Set((frm.doc.items || []).map((r) => r.material_request).filter(Boolean))];
+			if (mrs.length === 1) frm.doc.bd_material_request = mrs[0];
 		},
 		bd_material_request: fill,
 		bd_rfq_source(frm) {

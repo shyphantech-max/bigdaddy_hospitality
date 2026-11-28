@@ -33,9 +33,7 @@
 		},
 		refresh(frm) {
 			if (!on()) return;
-			frm.remove_custom_button(__("Material Request"), __("Get Items From"));
-			frm.remove_custom_button(__("Opportunity"), __("Get Items From"));
-			frm.remove_custom_button(__("Possible Supplier"), __("Get Items From"));
+			// ERPNext's "Get Items From" (Material Request / Opportunity / Possible Supplier) stays (client, 28 Nov)
 			if (frm.doc.docstatus === 0) {
 				frm.add_custom_button(__("Add Prospective Supplier"), () => {
 					const d = new frappe.ui.Dialog({
