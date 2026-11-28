@@ -34,6 +34,20 @@ def bin_qty(item, wh):
 	return flt(frappe.db.get_value("Bin", {"item_code": item, "warehouse": wh}, "actual_qty"))
 
 
+def _legacy_mode():
+	"""These scenarios cover a site WITHOUT the procurement controls (single Purchase Manager approval and draft
+	POs on approval, as on a site where the controls are not enabled). Switched for this class only: the class
+	cleanup rolls the switch and the legacy workflow back."""
+	from bigdaddy_hospitality.procurement import reset_cache
+	from bigdaddy_hospitality.setup.operations import setup_requisition_workflow
+
+	if frappe.db.exists("DocType", "BD Procurement Settings"):
+		frappe.db.set_single_value("BD Procurement Settings", "enabled", 0)
+	frappe.db.set_single_value("Buying Settings", "bd_auto_create_po", 1)
+	reset_cache()
+	setup_requisition_workflow()
+	frappe.clear_cache(doctype="Material Request")
+
 class TestOperationsFlow(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -59,6 +73,8 @@ class TestOperationsFlow(IntegrationTestCase):
 			p.update({"__newname": cls.pos})  # attribute form would be name-mangled inside the class
 			p.insert()
 		cls.itt = frappe.db.get_value("Item Tax Template", {"title": "Goa State VAT - Alcohol", "company": COMPANY})
+		_legacy_mode()
+
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -72,10 +88,10 @@ class TestOperationsFlow(IntegrationTestCase):
 		self.as_("req")
 		mr = frappe.get_doc({
 			"doctype": "Material Request", "material_request_type": "Purchase", "company": COMPANY,
-			"transaction_date": today(), "schedule_date": add_days(today(), 2), "bd_department": self.dept,
+			"transaction_date": today(), "schedule_date": add_days(today(), 9), "bd_department": self.dept,
 			"items": [
-				{"item_code": BEER, "qty": 24, "warehouse": STORE, "schedule_date": add_days(today(), 2)},
-				{"item_code": SODA, "qty": 48, "warehouse": STORE, "schedule_date": add_days(today(), 2)},
+				{"item_code": BEER, "qty": 24, "warehouse": STORE, "schedule_date": add_days(today(), 9)},
+				{"item_code": SODA, "qty": 48, "warehouse": STORE, "schedule_date": add_days(today(), 9)},
 			],
 		}).insert()
 		return mr
@@ -219,7 +235,8 @@ class TestOperationsFlow(IntegrationTestCase):
 			"posting_date": today(), "due_date": today(), "update_stock": 0,
 			"items": [{"item_code": BEER, "qty": 1, "rate": 10000}]})
 		si.insert()
-		self.assertEqual(si.taxes_and_charges, "Goa State VAT - BDH")  # applied by Tax Rule
+		# applied by Tax Rule: since the GST setup of 15 Nov 2026 the default in-state template carries VAT + CGST + SGST
+		self.assertIn(si.taxes_and_charges, ("In-State VAT and GST - BDH", "Goa State VAT - BDH"))
 		self.assertEqual((flt(si.net_total), flt(si.total_taxes_and_charges), flt(si.grand_total)), (10000, 2200, 12200))
 		si.submit()
 		credit = gl_sum(si.name, "Goa State VAT - BDH", "credit")

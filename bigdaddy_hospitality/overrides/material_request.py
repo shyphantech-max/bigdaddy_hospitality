@@ -11,6 +11,7 @@ from frappe import _
 from frappe.utils import flt, get_link_to_form
 
 from bigdaddy_hospitality.notifications import notify, users_with_roles
+from bigdaddy_hospitality.procurement import enabled as procurement_enabled
 
 INDENT_TYPES = ("Material Transfer", "Material Issue")
 
@@ -20,6 +21,8 @@ def requisition_type(mr_type: str) -> str:
 		return "Purchase Requisition"
 	if mr_type in INDENT_TYPES:
 		return "Material Indent"
+	if mr_type == "Manufacture":
+		return "Work Order Requisition"
 	return "Other"
 
 
@@ -62,8 +65,8 @@ def validate(doc, method=None):
 	doc.bd_requisition_type = requisition_type(doc.material_request_type)
 	if not doc.bd_requested_by:
 		doc.bd_requested_by = frappe.session.user
-	if doc.bd_requisition_type == "Material Indent" and not doc.bd_department:
-		frappe.throw(_("Select the Requesting Department for this Indent"))
+	if doc.bd_requisition_type == "Material Indent" and not doc.bd_department and not procurement_enabled():
+		frappe.throw(_("Select the Requesting Department for this Indent"))  # procurement controls default it
 
 	for row in doc.items:
 		row.bd_source_available_qty = available_qty(row.item_code, source_warehouse(doc, row))
@@ -78,6 +81,8 @@ def validate(doc, method=None):
 
 def on_submit(doc, method=None):
 	refresh_indent_status(doc.name)
+	if procurement_enabled():
+		return  # procurement.requisition.on_submit notifies; approval never creates Purchase Orders
 	if doc.bd_requisition_type == "Material Indent":
 		notify(
 			users_with_roles("Stock Manager"),
@@ -98,7 +103,7 @@ def on_cancel(doc, method=None):
 
 def auto_create_purchase_orders(doc) -> list[str]:
 	"""Approved requisition -> one draft PO per supplier, via ERPNext's own mapper (pending qty only)."""
-	if not frappe.db.get_single_value("Buying Settings", "bd_auto_create_po"):
+	if procurement_enabled() or not frappe.db.get_single_value("Buying Settings", "bd_auto_create_po"):
 		return []
 	from erpnext.stock.doctype.material_request.material_request import make_purchase_orders_by_supplier
 

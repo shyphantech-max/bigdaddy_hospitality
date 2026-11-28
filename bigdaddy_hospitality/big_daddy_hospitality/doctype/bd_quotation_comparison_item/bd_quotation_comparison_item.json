@@ -1,0 +1,308 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-11-27 18:27:51.803491",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "item_code",
+  "item_name",
+  "supplier",
+  "supplier_quotation",
+  "supplier_quotation_item",
+  "material_request",
+  "material_request_item",
+  "procurement_task",
+  "sb_tech",
+  "brand",
+  "model",
+  "capacity",
+  "specifications",
+  "cb_t",
+  "warranty",
+  "free_services",
+  "technical_deviation",
+  "sb_com",
+  "qty",
+  "uom",
+  "basic_rate",
+  "discount_percent",
+  "gst_rate",
+  "transport_charges",
+  "installation_charges",
+  "other_charges",
+  "cb_c",
+  "net_amount",
+  "gst_amount",
+  "landed_cost",
+  "landed_unit_cost",
+  "lead_time_days",
+  "payment_terms",
+  "credit_days",
+  "supplier_rating",
+  "commercial_deviation",
+  "sb_rec",
+  "is_lowest",
+  "recommended",
+  "justification"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Code",
+   "options": "Item",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Supplier",
+   "options": "Supplier",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier_quotation",
+   "fieldtype": "Link",
+   "label": "Supplier Quotation",
+   "options": "Supplier Quotation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_quotation_item",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Supplier Quotation Line",
+   "read_only": 1
+  },
+  {
+   "fieldname": "material_request",
+   "fieldtype": "Link",
+   "label": "Purchase Requisition",
+   "options": "Material Request",
+   "read_only": 1
+  },
+  {
+   "fieldname": "material_request_item",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Requisition Line",
+   "read_only": 1
+  },
+  {
+   "fieldname": "procurement_task",
+   "fieldtype": "Link",
+   "label": "Procurement Task",
+   "options": "BD Procurement Task",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_tech",
+   "fieldtype": "Section Break",
+   "label": "Technical"
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Data",
+   "label": "Brand"
+  },
+  {
+   "fieldname": "model",
+   "fieldtype": "Data",
+   "label": "Model"
+  },
+  {
+   "fieldname": "capacity",
+   "fieldtype": "Data",
+   "label": "Capacity"
+  },
+  {
+   "fieldname": "specifications",
+   "fieldtype": "Small Text",
+   "label": "Technical Specifications"
+  },
+  {
+   "fieldname": "cb_t",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "warranty",
+   "fieldtype": "Data",
+   "label": "Warranty"
+  },
+  {
+   "fieldname": "free_services",
+   "fieldtype": "Data",
+   "label": "Free Services"
+  },
+  {
+   "fieldname": "technical_deviation",
+   "fieldtype": "Small Text",
+   "label": "Technical Deviations"
+  },
+  {
+   "fieldname": "sb_com",
+   "fieldtype": "Section Break",
+   "label": "Commercial"
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty",
+   "reqd": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "UOM",
+   "options": "UOM"
+  },
+  {
+   "columns": 1,
+   "fieldname": "basic_rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Basic Unit Price",
+   "reqd": 1
+  },
+  {
+   "fieldname": "discount_percent",
+   "fieldtype": "Percent",
+   "label": "Discount %"
+  },
+  {
+   "fieldname": "gst_rate",
+   "fieldtype": "Percent",
+   "label": "GST %"
+  },
+  {
+   "fieldname": "transport_charges",
+   "fieldtype": "Currency",
+   "label": "Transportation"
+  },
+  {
+   "fieldname": "installation_charges",
+   "fieldtype": "Currency",
+   "label": "Installation"
+  },
+  {
+   "fieldname": "other_charges",
+   "fieldtype": "Currency",
+   "label": "Other Charges"
+  },
+  {
+   "fieldname": "cb_c",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "net_amount",
+   "fieldtype": "Currency",
+   "label": "Net of Discount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gst_amount",
+   "fieldtype": "Currency",
+   "label": "GST Amount",
+   "read_only": 1
+  },
+  {
+   "bold": 1,
+   "columns": 1,
+   "fieldname": "landed_cost",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total Landed Cost",
+   "read_only": 1
+  },
+  {
+   "fieldname": "landed_unit_cost",
+   "fieldtype": "Currency",
+   "label": "Landed Cost per Unit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lead_time_days",
+   "fieldtype": "Int",
+   "label": "Delivery Lead Time (days)"
+  },
+  {
+   "fieldname": "payment_terms",
+   "fieldtype": "Data",
+   "label": "Payment Terms"
+  },
+  {
+   "fieldname": "credit_days",
+   "fieldtype": "Int",
+   "label": "Credit Period (days)"
+  },
+  {
+   "fieldname": "supplier_rating",
+   "fieldtype": "Rating",
+   "label": "Supplier Rating"
+  },
+  {
+   "fieldname": "commercial_deviation",
+   "fieldtype": "Small Text",
+   "label": "Commercial Deviations"
+  },
+  {
+   "fieldname": "sb_rec",
+   "fieldtype": "Section Break",
+   "label": "Recommendation"
+  },
+  {
+   "columns": 1,
+   "default": "0",
+   "fieldname": "is_lowest",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Lowest Landed Cost",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "default": "0",
+   "fieldname": "recommended",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Recommended"
+  },
+  {
+   "fieldname": "justification",
+   "fieldtype": "Small Text",
+   "label": "Selection Justification"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-27 18:28:04.029392",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "BD Quotation Comparison Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -3,6 +3,8 @@
 All endpoints run as the logged-in user: DocType permissions and the role checks below apply.
 """
 
+import json
+
 import frappe
 from frappe import _
 from frappe.utils import flt
@@ -18,6 +20,11 @@ def resolve_pass(pass_ref: str) -> str:
 		return ref
 	name = frappe.db.get_value("Guest Pass", {"pass_code": ref.upper()})
 	if not name:
+		digits = "".join(c for c in ref if c.isdigit())
+		if len(digits) >= 6:  # a guest's mobile number: their latest active pass
+			name = frappe.db.get_value("Guest Pass", {"mobile_no": ["like", f"%{digits[-10:]}"], "docstatus": 1,
+				"status": ["in", ["Issued", "Checked In"]]}, "name", order_by="visit_date desc, creation desc")
+	if not name:
 		frappe.throw(_("No Guest Pass found for {0}").format(frappe.bold(ref)), frappe.DoesNotExistError)
 	return name
 
@@ -28,6 +35,8 @@ def pass_summary(name: str) -> dict:
 	return {
 		"name": doc.name,
 		"guest_name": doc.guest_name,
+		"customer": doc.customer,
+		"pass_code": doc.pass_code,
 		"package_plan": doc.package_plan,
 		"persons": doc.persons,
 		"status": doc.status,
@@ -128,6 +137,16 @@ ATTENTION = [
 	("Draft sales invoices", "Sales Invoice", {"docstatus": 0}, "/desk/sales-invoice?docstatus=0"),
 	("Draft purchase orders", "Purchase Order", {"docstatus": 0}, "/desk/purchase-order?docstatus=0"),
 	("Open POS shifts", "POS Opening Entry", {"docstatus": 1, "status": "Open"}, "/desk/pos-opening-entry?status=Open"),
+	# purchase head ("__today__" is replaced by today's date; entries whose fields a site lacks are skipped)
+	("Purchase orders awaiting approval", "Purchase Order", {"docstatus": 0, "workflow_state": "Pending Approval"},
+		"/desk/purchase-order?workflow_state=Pending%20Approval"),
+	("RFQs past their deadline", "Request for Quotation", {"docstatus": 1, "bd_submission_deadline": ["<", "__today__"]},
+		"/desk/request-for-quotation?docstatus=1"),
+	("Quotation comparisons to finish / approve", "BD Quotation Comparison", {"docstatus": 0},
+		"/desk/bd-quotation-comparison?docstatus=0"),
+	("Tenders closed: bids to open", "BD Tender", {"docstatus": 0, "status": "Closed"}, "/desk/bd-tender?status=Closed"),
+	("Rate contracts expiring within 30 days", "BD Rate Contract", {"docstatus": 1, "status": "Expiring Soon"},
+		"/desk/bd-rate-contract?status=Expiring%20Soon"),
 ]
 
 
@@ -139,7 +158,83 @@ def _agg(doctype, filters, field=None):
 	return float(len(frappe.get_list(doctype, filters=filters, pluck="name", limit=100000)))
 
 
+# ---- home-screen period filter (Today / Last month / Last year / custom range) --------------------
+
+
+def _range(from_date=None, to_date=None):
+	"""(from, to) dates chosen on the home screen, or None for the screen's own default periods."""
+	from frappe.utils import getdate
+
+	if not from_date or not to_date:
+		return None
+	f, t = getdate(from_date), getdate(to_date)
+	if f > t:
+		f, t = t, f
+	if (t - f).days > 3 * 366:
+		frappe.throw(_("Please choose a period of at most 3 years"))
+	return f, t
+
+
+def _prev_range(f, t):
+	"""The comparison period: the same number of whole months before, else the same number of days."""
+	from frappe.utils import add_days, add_months, get_last_day
+
+	if f.day == 1 and t == get_last_day(t):
+		months = (t.year - f.year) * 12 + t.month - f.month + 1
+		return add_months(f, -months), add_days(f, -1)
+	days = (t - f).days + 1
+	return add_days(f, -days), add_days(f, -1)
+
+
+def _neutral(label: str) -> str:
+	"""'Sales this month' -> 'Sales' when the user picked their own period."""
+	import re
+
+	return re.sub(r"\s+(today|this month|this year)$", "", label or "", flags=re.I).strip()
+
+
+def _with_range(filters, rng):
+	"""Replace a card / chart 'Timespan' condition by the chosen date range. Returns (filters, changed)."""
+	if not rng:
+		return filters, False
+	out, changed = [], False
+	for f in filters or []:
+		if isinstance(f, (list, tuple)) and len(f) >= 3 and str(f[-2]).lower() == "timespan":
+			out.append([*f[:-2], "between", [str(rng[0]), str(rng[1])]])
+			changed = True
+		else:
+			out.append(f)
+	return out, changed
+
+
+def _interval(rng):
+	days = (rng[1] - rng[0]).days + 1
+	return "Daily" if days <= 62 else ("Weekly" if days <= 190 else "Monthly")
+
+
 # KPI catalogue: key -> label, icon, doctype, value field (None = count), date field, period, extra filters, route
+
+def _fields_ok(doctype: str, filters: dict) -> bool:
+	"""A card / attention entry is skipped where the site does not have its fields (e.g. RFQ deadline)."""
+	if not frappe.db.exists("DocType", doctype):
+		return False
+	meta = frappe.get_meta(doctype)
+	return all(k in ("docstatus", "name") or meta.has_field(k) for k in filters)
+
+
+def _today_token(filters: dict) -> dict:
+	from frappe.utils import today
+
+	today_ = today()
+	out = {}
+	for k, v in filters.items():
+		if v == "__today__":
+			v = today_
+		elif isinstance(v, (list, tuple)):
+			v = [today_ if x == "__today__" else x for x in v]
+		out[k] = v
+	return out
+
 KPI_DEFS = {
 	"sales_today": ("Sales today", "indian-rupee", "Sales Invoice", "base_grand_total", "posting_date", "day", {},
 		"/desk/sales-invoice"),
@@ -160,7 +255,7 @@ KPI_DEFS = {
 		"transaction_date", "month", {}, "/desk/purchase-order"),
 	"pos_to_receive": ("Orders to receive", "truck", "Purchase Order", None, None, None,
 		{"status": ["in", ["To Receive and Bill", "To Receive"]]}, "/desk/purchase-order"),
-	"awaiting_approval": ("Awaiting approval", "clipboard-list", "Material Request", None, None, None,
+	"awaiting_approval": ("Requisitions to approve", "clipboard-list", "Material Request", None, None, None,
 		{"docstatus": 0, "workflow_state": "Pending Approval"}, "/desk/material-request?workflow_state=Pending%20Approval"),
 	"grn_month": ("Goods received this month", "package-check", "Purchase Receipt", "base_grand_total", "posting_date",
 		"month", {}, "/desk/purchase-receipt"),
@@ -180,6 +275,15 @@ KPI_DEFS = {
 		"/desk/guest-pass"),
 	"journals_month": ("Journal entries this month", "file-text", "Journal Entry", None, "posting_date", "month", {},
 		"/desk/journal-entry"),
+	# purchase head
+	"po_awaiting_approval": ("Orders awaiting approval", "file-text", "Purchase Order", None, None, None,
+		{"docstatus": 0, "workflow_state": "Pending Approval"}, "/desk/purchase-order?workflow_state=Pending%20Approval"),
+	"rfqs_open": ("RFQs open for quotes", "clipboard-list", "Request for Quotation", None, None, None,
+		{"bd_submission_deadline": [">=", "__today__"]}, "/desk/request-for-quotation?docstatus=1"),
+	"rfqs_overdue": ("RFQs past deadline", "clock", "Request for Quotation", None, None, None,
+		{"bd_submission_deadline": ["<", "__today__"]}, "/desk/request-for-quotation?docstatus=1"),
+	"comparisons_pending": ("Comparisons to approve", "scale", "BD Quotation Comparison", None, None, None,
+		{"docstatus": 0}, "/desk/bd-quotation-comparison?docstatus=0"),
 	"purchase_bills_month": ("Purchase bills this month", "receipt", "Purchase Invoice", "base_grand_total",
 		"posting_date", "month", {}, "/desk/purchase-invoice"),
 	# IT / system health (creation is a datetime; docstatus does not apply)
@@ -200,7 +304,8 @@ KPI_DEFS = {
 ALL_MODULES = ["Sales & POS", "Front Office", "Purchasing", "Stores & Inventory", "Finance", "Administration"]
 ALL_CREATE = ["guest_pass", "sales_invoice", "purchase_requisition", "material_indent", "issue_voucher",
 	"goods_receipt", "payment_entry", "customer"]
-ALL_ATTENTION = ["approvals", "indents", "pos_to_receive", "draft_sales", "draft_pos", "open_shifts"]
+ALL_ATTENTION = ["approvals", "indents", "pos_to_receive", "draft_sales", "draft_pos", "open_shifts", "po_approvals",
+	"rfqs_overdue", "comparisons", "tenders_to_open", "contracts_expiring"]
 ALL_RECENT = ["Sales Invoice", "Purchase Order", "Material Request", "Stock Entry", "Purchase Receipt", "Guest Pass",
 	"Payment Entry"]
 
@@ -292,11 +397,12 @@ TRENDS = {
 }
 
 
-ALL_PANELS = ["outlets", "notices", "items", "stock", "shifts"]
+ALL_PANELS = ["outlets", "notices", "items", "stock", "shifts", "tasks"]
 ALL_LINKS = ["Sales Invoices", "Point of Sale", "Customers", "Outlet Sales & Collection", "Night Audit", "Guest Passes",
 	"Package Redemptions", "Package Plans", "Outlets", "Purchase Requisitions", "Purchase Orders", "Goods Receipts (GRN)",
 	"Suppliers", "GRN Register", "Material Indents", "Issue Vouchers", "Items", "Stock Balance", "Indent Register",
 	"Payment Entries", "Journal Entries", "Accounts Receivable", "Accounts Payable", "General Ledger", "Users",
+	"Requests for Quotation", "Supplier Quotations", "Quotation Comparisons", "E-Tenders", "Rate Contracts",
 	"Role Profiles", "Employees", "System Settings"]
 # BD Home Profile Item "Show" type -> profile key
 ITEM_KEYS = {"KPI": "kpis", "Trend": "trends", "Operations Panel": "panels", "Tab": "tabs", "Module": "modules",
@@ -395,7 +501,7 @@ ATTENTION_KEYS = dict(zip(ALL_ATTENTION, ATTENTION))
 
 
 @frappe.whitelist()
-def home_summary() -> dict:
+def home_summary(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Everything the home screen shows, chosen by the user's role profile and evaluated now with the
 	signed-in user's permissions (and, for outlet staff, only their own outlet). Nothing is stored or
 	hard-coded."""
@@ -412,16 +518,27 @@ def home_summary() -> dict:
 	company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
 	vat_account = frappe.db.get_value("Account", {"company": company, "account_name": "Goa State VAT"})
 
-	kpis = []
+	period_rng = _range(from_date, to_date)
+	if period_rng:  # every dated card uses the chosen period, compared with the period before it
+		periods = {p: (period_rng, _prev_range(*period_rng), "vs previous period") for p in ("day", "month")}
+	kpis, seen = [], set()
 	for key in profile["kpis"]:
 		if len(kpis) == 6:
 			break
 		label, icon, doctype, field, date_field, period, extra, route = KPI_DEFS[key]
+		if period_rng and date_field:
+			label = _neutral(label)
+			same = (doctype, field, date_field, repr(sorted(extra.items(), key=str)))
+			if same in seen:  # e.g. "Sales today" and "Sales this month" become one card
+				continue
+			seen.add(same)
 		if not frappe.has_permission(doctype, "read"):
 			continue
 		if "workflow_state" in extra and not frappe.get_meta(doctype).has_field("workflow_state"):
 			continue
-		base = {k: v for k, v in {"docstatus": 1, **extra, **_scope(doctype, profile)}.items() if v is not None}
+		if not _fields_ok(doctype, extra):
+			continue
+		base = _today_token({k: v for k, v in {"docstatus": 1, **extra, **_scope(doctype, profile)}.items() if v is not None})
 		if base.get("account") == "__vat__":
 			if not vat_account:
 				continue
@@ -435,15 +552,18 @@ def home_summary() -> dict:
 		else:
 			value, previous, cmp_label = _agg(doctype, base, field), None, None
 		kpis.append({"key": key, "label": label, "icon": icon, "value": value, "previous": previous,
-			"compare": cmp_label, "currency": currency if field and doctype not in ("User",) else None, "route": route})
+			"compare": cmp_label, "currency": currency if field and doctype not in ("User",) else None, "route": route,
+			"doctype": doctype, "date_field": date_field if (period_rng and date_field) else None,
+			"filters": {k: v for k, v in base.items() if k != "account" or v != "__vat__"} if (period_rng and date_field) else None})
 
 	trend = None
 	for tkey in profile["trends"]:
 		title, sub, doctype, date_field, field, extra, submitted = TRENDS[tkey]
 		if not frappe.has_permission(doctype, "read"):
 			continue
-		start = add_days(t, -13)
-		filters = {**extra, **_scope(doctype, profile), date_field: [">=", str(start)]}
+		start, end = (period_rng[0], period_rng[1]) if period_rng else (add_days(t, -13), t)
+		filters = {**extra, **_scope(doctype, profile), date_field: ["between", [str(start), f"{end} 23:59:59"]
+			if _is_datetime(doctype, date_field) else [str(start), str(end)]]}
 		if submitted:
 			filters["docstatus"] = 1
 		group = f"date({date_field})" if _is_datetime(doctype, date_field) else date_field
@@ -457,11 +577,24 @@ def home_summary() -> dict:
 		else:
 			rows = frappe.get_list(doctype, filters=filters, fields=[date_field, agg], group_by=group)
 			by_day = {getdate(r.get(date_field)): flt(r.total) for r in rows}
-		days = [add_days(start, i) for i in range(14)]
+		n_days = (getdate(end) - getdate(start)).days + 1
+		if n_days <= 62:  # one bar per day
+			days = [getdate(add_days(start, i)) for i in range(n_days)]
+			buckets = [(d, d, d.strftime("%d %b")) for d in days]
+		else:  # one bar per month
+			buckets, m = [], get_first_day(start)
+			while m <= getdate(end):
+				lo, hi = max(m, getdate(start)), min(add_days(add_months(m, 1), -1), getdate(end))
+				buckets.append((lo, hi, m.strftime("%b %y")))
+				m = add_months(m, 1)
+		values = [sum(v for d, v in by_day.items() if lo <= d <= hi) for lo, hi, _l in buckets]
+		if period_rng:
+			sub = _("Bills in the chosen period") if doctype == "Sales Invoice" else sub
 		trend = {"title": title, "sub": sub + (" · your outlet" if profile.get("outlet_scoped") else ""),
 			"doctype": doctype, "date_field": date_field, "scope": _scope(doctype, profile),
-			"labels": [getdate(d).strftime("%d %b") for d in days], "dates": [str(getdate(d)) for d in days],
-			"values": [by_day.get(getdate(d), 0) for d in days], "currency": currency if field else None}
+			"labels": [label for _lo, _hi, label in buckets], "dates": [str(lo) for lo, _hi, _l in buckets],
+			"ranges": [[str(lo), str(hi)] for lo, hi, _l in buckets],
+			"values": values, "currency": currency if field else None}
 		break
 
 	attention = []
@@ -471,7 +604,10 @@ def home_summary() -> dict:
 			continue
 		if "workflow_state" in filters and not frappe.get_meta(doctype).has_field("workflow_state"):
 			continue
-		count = len(frappe.get_list(doctype, filters={**filters, **_scope(doctype, profile)}, pluck="name", limit=1000))
+		if not _fields_ok(doctype, filters):
+			continue
+		count = len(frappe.get_list(doctype, filters=_today_token({**filters, **_scope(doctype, profile)}), pluck="name",
+			limit=1000))
 		if count:
 			attention.append({"label": label, "count": count, "route": route})
 	tasks = frappe.db.count("ToDo", {"allocated_to": frappe.session.user, "status": "Open"})
@@ -522,49 +658,63 @@ def home_tabs() -> list[dict]:
 
 
 @frappe.whitelist()
-def home_tab(tab: str) -> dict:
+def home_tab(tab: str, from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Live cards and chart data for one home-screen tab, evaluated with the user's own permissions.
 
 	Department tabs reuse the department dashboard's Number Cards and Dashboard Charts in the same
 	order and widths, so the home screen and the dashboards always agree."""
-	import json
-
-	from frappe.desk.doctype.dashboard_chart.dashboard_chart import get as chart_get
-	from frappe.desk.doctype.number_card.number_card import get_result
-
 	spec = next((t for t in HOME_TABS if t[0] == tab), None)
 	if not spec:
 		frappe.throw(_("Unknown tab"))
 	_key, _label, ws_name, gate = spec
 	if tab not in get_profile()["tabs"] or (gate and not frappe.has_permission(gate, "read")):
 		raise frappe.PermissionError
-
-	card_names, chart_cols = [], []
 	if ws_name:
-		ws = frappe.get_cached_doc("Workspace", ws_name)  # layout only; data below honours permissions
-		by_card = {r.label: r.number_card_name for r in ws.number_cards}
-		by_chart = {r.label: r.chart_name for r in ws.charts}
-		for block in json.loads(ws.content or "[]"):
-			data = block.get("data") or {}
-			if block.get("type") == "number_card" and data.get("number_card_name") in by_card:
-				card_names.append(by_card[data["number_card_name"]])
-			elif block.get("type") == "chart" and data.get("chart_name") in by_chart:
-				chart_cols.append((by_chart[data["chart_name"]], int(data.get("col") or 6)))
+		card_names, chart_cols = _workspace_layout(ws_name)
 	else:
-		chart_cols = list(get_profile()["charts"])
+		card_names, chart_cols = [], list(get_profile()["charts"])
+	return _widgets(card_names, chart_cols, _range(from_date, to_date))
 
-	cards = []
+
+def _workspace_layout(ws_name):
+	"""Number Cards and (chart, width) pairs of a dashboard workspace, in page order."""
+	ws = frappe.get_cached_doc("Workspace", ws_name)  # layout only; data honours permissions
+	by_card = {r.label: r.number_card_name for r in ws.number_cards}
+	by_chart = {r.label: r.chart_name for r in ws.charts}
+	card_names, chart_cols = [], []
+	for block in json.loads(ws.content or "[]"):
+		data = block.get("data") or {}
+		if block.get("type") == "number_card" and data.get("number_card_name") in by_card:
+			card_names.append(by_card[data["number_card_name"]])
+		elif block.get("type") == "chart" and data.get("chart_name") in by_chart:
+			chart_cols.append((by_chart[data["chart_name"]], int(data.get("col") or 6)))
+	return card_names, chart_cols
+
+
+def _widgets(card_names, chart_cols, rng):
+	"""Values of the given Number Cards and data of the given Dashboard Charts, for the chosen
+	period (or each one's own period when rng is None), with the signed-in user's permissions."""
+	from frappe.desk.doctype.number_card.number_card import get_result
+
+	cards, seen = [], set()
 	for name in card_names:
 		doc = frappe.get_cached_doc("Number Card", name)
 		if not frappe.has_permission(doc.document_type, "read"):
 			continue
+		filters, dated = _with_range(frappe.parse_json(doc.filters_json or "[]"), rng)
+		if dated:  # "Sales Today / This Month / This Year" are one card for a chosen period
+			same = (doc.document_type, doc.function, doc.aggregate_function_based_on, json.dumps(filters, default=str))
+			if same in seen:
+				continue
+			seen.add(same)
 		try:
-			value = get_result(doc.as_dict(), doc.filters_json)
+			value = get_result(doc.as_dict(), json.dumps(filters))
 		except frappe.PermissionError:
 			frappe.clear_last_message()
 			continue
-		cards.append({"name": doc.name, "label": doc.label.removeprefix("BD "), "value": value, "color": doc.color,
-			"currency": doc.currency if doc.function in ("Sum", "Average") else None})
+		label = doc.label.removeprefix("BD ")
+		cards.append({"name": doc.name, "label": _neutral(label) if dated else label, "value": value, "color": doc.color,
+			"currency": doc.currency if doc.function in ("Sum", "Average") else None, "dated": dated})
 
 	charts = []
 	for name, col in chart_cols:
@@ -574,20 +724,91 @@ def home_tab(tab: str) -> dict:
 		if not frappe.has_permission("Dashboard Chart", doc=doc):
 			continue
 		try:
-			# no_cache: Frappe caches chart data per chart, not per user, so always compute live here
-			data = chart_get(chart=doc.as_dict(), no_cache=1)
+			data, interval, dated = _chart_data(doc, rng)
 		except frappe.PermissionError:
 			frappe.clear_last_message()
 			continue
 		options = frappe.parse_json(doc.custom_options) if doc.custom_options else {}
 		charts.append({"name": name, "title": name.removeprefix("BD "), "type": doc.type, "col": col, "color": doc.color,
 			"colors": options.get("colors"), "currency": doc.currency, "timeseries": doc.timeseries,
-			"time_interval": doc.time_interval, "data": data or {}})
+			"time_interval": interval, "data": data or {}, "dated": dated})
 	return {"cards": cards, "charts": charts}
 
 
 @frappe.whitelist()
-def home_operations(period: str = "today") -> dict:
+def dashboard_widgets(workspace: str, from_date: str | None = None, to_date: str | None = None) -> dict:
+	"""The Big Daddy dashboard pages (Management, Sales, Finance, Purchase, Stores, Front Office)
+	for a chosen period: the same cards and charts as the page, re-filtered to that period."""
+	from bigdaddy_hospitality.setup.dashboard import DASHBOARDS
+
+	if workspace not in {d[0] for d in DASHBOARDS} or not frappe.db.exists("Workspace", workspace):
+		frappe.throw(_("Unknown dashboard"))
+	allowed = {r.role for r in frappe.get_cached_doc("Workspace", workspace).roles}
+	if allowed and not (allowed & set(frappe.get_roles())):
+		raise frappe.PermissionError
+	card_names, chart_cols = _workspace_layout(workspace)
+	return _widgets(card_names, chart_cols, _range(from_date, to_date))
+
+
+def _chart_data(doc, rng):
+	"""Chart data for the chosen period: time-series charts get the date range, others have their
+	Timespan condition replaced. Returns (data, time interval, follows the period?)."""
+	from frappe.desk.doctype.dashboard_chart.dashboard_chart import get as chart_get
+
+	if not rng:
+		return chart_get(chart=doc.as_dict(), no_cache=1), doc.time_interval, False
+	# Frappe's @cache_source wrapper drops filters and dates when no_cache is set, so call the
+	# undecorated function directly (live, per user, nothing cached)
+	import inspect
+
+	raw = inspect.unwrap(chart_get)  # past the whitelist type-check and @cache_source wrappers
+	filters, dated = _with_range(frappe.parse_json(doc.filters_json or "[]"), rng)
+	if doc.timeseries:
+		interval = _interval(rng)
+		return raw(chart=doc.as_dict(), filters=json.dumps(filters), from_date=str(rng[0]),
+			to_date=str(rng[1]), timespan="Select Date Range", time_interval=interval), interval, True
+	return raw(chart=doc.as_dict(), filters=json.dumps(filters)), doc.time_interval, dated
+
+
+@frappe.whitelist()
+def finance_snapshot() -> dict:
+	"""Cash & bank balance and this financial year's income, expenses and profit, straight from the
+	General Ledger (submitted, not cancelled). Needs read access to GL Entry."""
+	from frappe.utils import getdate, today
+
+	if not frappe.has_permission("GL Entry", "read"):
+		raise frappe.PermissionError
+	company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value("Global Defaults", "default_company")
+	currency = frappe.get_cached_value("Company", company, "default_currency") if company else None
+	t = getdate(today())
+	fy_name, fy_start = None, getdate(f"{t.year}-04-01") if t.month >= 4 else getdate(f"{t.year - 1}-04-01")
+	try:
+		from erpnext.accounts.utils import get_fiscal_year
+
+		fy = get_fiscal_year(t, company=company, as_dict=True)
+		fy_name, fy_start = fy.name, getdate(fy.year_start_date)
+	except Exception:
+		frappe.clear_last_message()
+	rows = frappe.db.sql(
+		"""select acc.root_type, sum(gle.debit) as debit, sum(gle.credit) as credit
+		from `tabGL Entry` gle join `tabAccount` acc on acc.name = gle.account
+		where gle.company = %s and gle.is_cancelled = 0 and gle.posting_date between %s and %s
+			and acc.root_type in ('Income', 'Expense')
+		group by acc.root_type""", (company, fy_start, t), as_dict=True)
+	by_type = {r.root_type: r for r in rows}
+	income = flt((by_type.get("Income") or {}).get("credit")) - flt((by_type.get("Income") or {}).get("debit"))
+	expense = flt((by_type.get("Expense") or {}).get("debit")) - flt((by_type.get("Expense") or {}).get("credit"))
+	cash_bank = flt(frappe.db.sql(
+		"""select sum(gle.debit) - sum(gle.credit)
+		from `tabGL Entry` gle join `tabAccount` acc on acc.name = gle.account
+		where gle.company = %s and gle.is_cancelled = 0 and gle.posting_date <= %s
+			and acc.account_type in ('Cash', 'Bank')""", (company, t))[0][0])
+	return {"company": company, "currency": currency, "fiscal_year": fy_name, "from_date": str(fy_start),
+		"to_date": str(t), "cash_bank": cash_bank, "income": income, "expense": expense, "profit": income - expense}
+
+
+@frappe.whitelist()
+def home_operations(period: str = "today", from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Operations panels for the home Overview, all evaluated with the signed-in user's permissions.
 
 	outlets   : every active outlet with bills, sales and average bill for today / this month
@@ -600,11 +821,15 @@ def home_operations(period: str = "today") -> dict:
 	t = getdate(today())
 	start = t if period == "today" else get_first_day(t)
 	month_start = get_first_day(t)
+	rng = _range(from_date, to_date)
+	if rng:  # the home screen's period filter
+		start, t, month_start, period = rng[0], rng[1], rng[0], "range"
 	profile = get_profile()
 	panels = set(profile["panels"])
 	scoped = profile.get("outlet_scoped")
 	mine = user_outlets() if scoped else None
-	out = {"period": "today" if period == "today" else "month", "outlets": None, "top_items": None,
+	out = {"period": period if period in ("today", "range") else "month", "from_date": str(start), "to_date": str(t),
+		"outlets": None, "top_items": None,
 		"low_stock": None, "shifts": None, "notices": None, "can_post_notice": frappe.has_permission("Note", "create"),
 		"scoped": bool(scoped)}
 
@@ -625,7 +850,7 @@ def home_operations(period: str = "today") -> dict:
 		if "outlets" in panels:
 			out["outlets"] = outlets
 
-		item_filters = [["Sales Invoice", "docstatus", "=", 1], ["Sales Invoice", "posting_date", ">=", month_start]]
+		item_filters = [["Sales Invoice", "docstatus", "=", 1], ["Sales Invoice", "posting_date", "between", [month_start, t]]]
 		if scoped:
 			item_filters.append(["Sales Invoice", "bd_outlet", "in", mine or [""]])
 		out["top_items"] = None if "items" not in panels else [
@@ -681,16 +906,18 @@ def _route_options(filters, doctype):
 
 
 @frappe.whitelist()
-def card_drill(card_name: str) -> dict:
-	"""Where a click on a Number Card should go: its doctype list with the card's filters."""
+def card_drill(card_name: str, from_date: str | None = None, to_date: str | None = None) -> dict:
+	"""Where a click on a Number Card should go: its doctype list with the card's filters (and the
+	home screen's chosen period, if any)."""
 	doc = frappe.get_doc("Number Card", card_name)
 	if not frappe.has_permission(doc.document_type, "read"):
 		raise frappe.PermissionError
-	return {"doctype": doc.document_type, "route_options": _route_options(frappe.parse_json(doc.filters_json), doc.document_type)}
+	filters, _dated = _with_range(frappe.parse_json(doc.filters_json), _range(from_date, to_date))
+	return {"doctype": doc.document_type, "route_options": _route_options(filters, doc.document_type)}
 
 
 @frappe.whitelist()
-def chart_drill(chart_name: str, index: int | None = None) -> dict:
+def chart_drill(chart_name: str, index: int | None = None, from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Where a click on a Dashboard Chart should go.
 
 	Without `index`: the list behind the chart with the chart's filters. With `index` (the bar,
@@ -702,10 +929,16 @@ def chart_drill(chart_name: str, index: int | None = None) -> dict:
 	if not frappe.has_permission("Dashboard Chart", doc=doc):
 		raise frappe.PermissionError
 	doctype = doc.parent_document_type or doc.document_type
-	opts = _route_options(frappe.parse_json(doc.filters_json or "[]"), doctype)
+	rng = _range(from_date, to_date)
+	filters, _dated = _with_range(frappe.parse_json(doc.filters_json or "[]"), rng)
+	opts = _route_options(filters, doctype)
+	if rng and doc.timeseries and doc.based_on:
+		opts[doc.based_on] = [["between", [str(rng[0]), str(rng[1])]]]
+	interval = doc.time_interval
 
 	if index is not None and doc.chart_type in ("Group By", "Sum", "Count", "Average"):
-		data = chart_get(chart=doc.as_dict(), no_cache=1) or {}
+		data, interval, _dated = _chart_data(doc, rng)
+		data = data or {}
 		labels = data.get("labels") or []
 		i = int(index)
 		if 0 <= i < len(labels):
@@ -723,8 +956,104 @@ def chart_drill(chart_name: str, index: int | None = None) -> dict:
 				key = f"{doc.document_type}.{field}" if doc.parent_document_type else field
 				opts[key] = [["=", value]]
 			elif doc.timeseries and doc.based_on:
-				end = getdate(label)
-				start = {"Daily": end, "Weekly": add_days(end, -6), "Monthly": get_first_day(end),
-					"Quarterly": get_quarter_start(end), "Yearly": get_year_start(end)}.get(doc.time_interval, end)
+				from frappe.utils import get_last_day, get_quarter_ending, get_year_ending
+
+				d = getdate(label, parse_day_first=True)  # chart labels are day-first (01-10-2026)
+				start, end = {"Daily": (d, d), "Weekly": (add_days(d, -6), d),
+					"Monthly": (get_first_day(d), get_last_day(d)),
+					"Quarterly": (get_quarter_start(d), get_quarter_ending(d)),
+					"Yearly": (get_year_start(d), get_year_ending(d))}.get(interval, (d, d))
 				opts[doc.based_on] = [["between", [str(start), str(end)]]]
 	return {"doctype": doctype, "route_options": opts}
+
+
+@frappe.whitelist()
+def pos_counter_info(pos_profile: str) -> dict:
+	"""POS shift bar + category chips: this cashier's open shift at this counter and the counter's item groups."""
+	if not frappe.has_permission("POS Profile", "read", pos_profile):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	user = frappe.session.user
+	profile = frappe.db.get_value("POS Profile", pos_profile, ["bd_outlet", "currency", "company"], as_dict=True) or {}
+	opening = frappe.db.get_value("POS Opening Entry", {"pos_profile": pos_profile, "user": user, "docstatus": 1,
+		"status": "Open"}, ["name", "period_start_date"], as_dict=True, order_by="period_start_date desc")
+	out = {"outlet": profile.get("bd_outlet"), "currency": profile.get("currency") or "INR",
+		"cashier": frappe.utils.get_fullname(user), "shift_start": None, "bills": 0, "takings": 0, "by_mode": [], "groups": []}
+	if opening:
+		out["shift_start"] = str(opening.period_start_date)
+		bills = frappe.get_list("Sales Invoice", filters={"pos_profile": pos_profile, "owner": user, "docstatus": 1,
+			"is_pos": 1, "posting_date": [">=", frappe.utils.getdate(opening.period_start_date)],
+			"pos_closing_entry": ["is", "not set"]}, fields=["name", "grand_total", "rounded_total"], limit_page_length=0)
+		out["bills"] = len(bills)
+		out["takings"] = sum(flt(b.rounded_total or b.grand_total) for b in bills)
+		if bills:
+			out["by_mode"] = frappe.get_all("Sales Invoice Payment", filters={"parent": ["in", [b.name for b in bills]],
+				"amount": ["!=", 0]}, fields=["mode_of_payment as mode", {"SUM": "amount", "as": "amount"}],
+				group_by="mode_of_payment", order_by="amount desc")
+	out["held"] = len(frappe.get_list("Sales Invoice", filters={"pos_profile": pos_profile, "docstatus": 0, "is_pos": 1},
+		pluck="name", limit_page_length=200))
+	allowed = frappe.get_all("POS Item Group", filters={"parent": pos_profile}, pluck="item_group")
+	filters = {"disabled": 0, "is_sales_item": 1, "has_variants": 0}
+	if allowed:
+		filters["item_group"] = ["in", allowed]
+	rows = frappe.get_all("Item", filters=filters, fields=["item_group", {"COUNT": "name", "as": "n"}],
+		group_by="item_group", order_by="n desc")
+	# bar counters: drinks and snacks first, then everything else by size
+	order = ("beer", "breezer", "liquor", "whisk", "gin", "liqu", "cognac", "alcohol", "juice", "energy", "water",
+		"drink", "chat", "chips", "snack", "nut", "bakery", "package")
+	rank = lambda g: next((i for i, k in enumerate(order) if k in g.lower()), len(order))  # noqa: E731
+	out["groups"] = [r.item_group for r in sorted(rows, key=lambda r: (rank(r.item_group), -r.n))][:14]
+	return out
+
+
+def _shift_bills(pos_profile: str, user: str):
+	opening = frappe.db.get_value("POS Opening Entry", {"pos_profile": pos_profile, "user": user, "docstatus": 1,
+		"status": "Open"}, ["name", "period_start_date"], as_dict=True, order_by="period_start_date desc")
+	if not opening:
+		return None, []
+	bills = frappe.get_list("Sales Invoice", filters={"pos_profile": pos_profile, "owner": user, "docstatus": 1, "is_pos": 1,
+		"posting_date": [">=", frappe.utils.getdate(opening.period_start_date)], "pos_closing_entry": ["is", "not set"]},
+		fields=["name", "grand_total", "rounded_total", "net_total", "total_taxes_and_charges", "total_qty", "is_return",
+			"discount_amount"], limit_page_length=0)
+	return opening, bills
+
+
+@frappe.whitelist()
+def pos_shift_report(pos_profile: str) -> dict:
+	"""X-report for the cashier's open shift at this counter (nothing is closed or posted)."""
+	if not frappe.has_permission("POS Profile", "read", pos_profile):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	user = frappe.session.user
+	opening, bills = _shift_bills(pos_profile, user)
+	out = {"counter": pos_profile, "outlet": frappe.db.get_value("POS Profile", pos_profile, "bd_outlet"),
+		"cashier": frappe.utils.get_fullname(user), "currency": frappe.db.get_value("POS Profile", pos_profile, "currency") or "INR",
+		"shift_start": str(opening.period_start_date) if opening else None, "opening_cash": 0, "bills": 0, "returns": 0,
+		"takings": 0, "net": 0, "tax": 0, "discount": 0, "qty": 0, "average": 0, "by_mode": [], "by_group": [], "top_items": []}
+	if not opening:
+		return out
+	out["opening_cash"] = flt(frappe.db.get_value("POS Opening Entry Detail", {"parent": opening.name,
+		"mode_of_payment": "Cash"}, "opening_amount"))
+	sales = [b for b in bills if not b.is_return]
+	out["bills"], out["returns"] = len(sales), len(bills) - len(sales)
+	out["takings"] = sum(flt(b.rounded_total or b.grand_total) for b in bills)
+	out["net"] = sum(flt(b.net_total) for b in bills)
+	out["tax"] = sum(flt(b.total_taxes_and_charges) for b in bills)
+	out["discount"] = sum(flt(b.discount_amount) for b in bills)
+	out["qty"] = sum(flt(b.total_qty) for b in bills)
+	out["average"] = round(out["takings"] / len(sales), 2) if sales else 0
+	names = [b.name for b in bills]
+	if names:
+		out["by_mode"] = frappe.get_all("Sales Invoice Payment", filters={"parent": ["in", names], "amount": ["!=", 0]},
+			fields=["mode_of_payment as mode", {"SUM": "amount", "as": "amount"}], group_by="mode_of_payment", order_by="amount desc")
+		items = frappe.get_all("Sales Invoice Item", filters={"parent": ["in", names]},
+			fields=["item_code", "item_name", "item_group", "qty", "amount"])
+		groups, tops = {}, {}
+		for i in items:
+			g = groups.setdefault(i.item_group or _("Other"), {"group": i.item_group or _("Other"), "qty": 0, "amount": 0})
+			g["qty"] += flt(i.qty); g["amount"] += flt(i.amount)
+			t = tops.setdefault(i.item_code, {"item": i.item_name, "qty": 0, "amount": 0})
+			t["qty"] += flt(i.qty); t["amount"] += flt(i.amount)
+		out["by_group"] = sorted(groups.values(), key=lambda g: -g["amount"])[:8]
+		out["top_items"] = sorted(tops.values(), key=lambda t: (-t["qty"], -t["amount"]))[:8]
+	cash = next((flt(m.amount) for m in out["by_mode"] if m.mode == "Cash"), 0)
+	out["expected_cash"] = out["opening_cash"] + cash
+	return out

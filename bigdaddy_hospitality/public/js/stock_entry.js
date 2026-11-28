@@ -46,3 +46,17 @@ frappe.ui.form.on("Stock Entry", {
 		});
 	},
 });
+
+// Company-wise numbering: the series is chosen on the server, so keep the Series field hidden. ERPNext's
+// transaction controller re-shows it on new documents, so re-hide it whenever the site setting hides it.
+["Stock Entry"].forEach((dt) =>
+	frappe.ui.form.on(dt, {
+		refresh(frm) {
+			const df = frappe.meta.get_docfield(frm.doctype, "naming_series");
+			if (df && df.hidden && frm.fields_dict.naming_series) {
+				frm.toggle_display("naming_series", false);
+				setTimeout(() => frm.toggle_display("naming_series", false), 50);
+			}
+		},
+	})
+);

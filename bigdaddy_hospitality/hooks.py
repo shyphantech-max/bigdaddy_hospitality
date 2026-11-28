@@ -302,7 +302,11 @@ add_to_apps_screen = [
 # Brand theme (desk) and branded login / web pages
 app_include_css = ["bigdaddy_theme.bundle.css"]
 # plain static file (no build step); bump ?v= when it changes so browsers fetch the new copy
-app_include_js = ["/assets/bigdaddy_hospitality/js/bd_home.js?v=17"]
+app_include_js = [
+	"/assets/bigdaddy_hospitality/js/bd_home.js?v=65",
+	"/assets/bigdaddy_hospitality/js/bd_item_tax.js?v=2",
+	"/assets/bigdaddy_hospitality/js/bd_print_fix.js?v=3",
+]
 web_include_css = ["bigdaddy_login.bundle.css"]
 web_include_js = ["bigdaddy_login.bundle.js"]
 
@@ -318,6 +322,11 @@ after_migrate = "bigdaddy_hospitality.setup.install.after_migrate"
 doctype_js = {
 	"Material Request": "public/js/material_request.js",
 	"Stock Entry": "public/js/stock_entry.js",
+	"Customer": "public/js/party_gst.js",
+	"Supplier": "public/js/party_gst.js",
+	"Purchase Order": "public/js/purchase_order.js",
+	"Purchase Receipt": "public/js/purchase_receipt.js",
+	"Purchase Invoice": "public/js/purchase_invoice.js",
 }
 
 doc_events = {
@@ -336,6 +345,14 @@ doc_events = {
 	"Item Tax Template": {
 		"validate": "bigdaddy_hospitality.overrides.taxes.item_tax_template_validate",
 	},
+	"Customer": {
+		"validate": "bigdaddy_hospitality.overrides.gstin.party_validate",
+		"on_update": "bigdaddy_hospitality.overrides.gstin.party_on_update",
+	},
+	"Supplier": {
+		"validate": "bigdaddy_hospitality.overrides.gstin.party_validate",
+		"on_update": "bigdaddy_hospitality.overrides.gstin.party_on_update",
+	},
 	"Sales Invoice": {
 		"before_submit": "bigdaddy_hospitality.overrides.taxes.block_unapproved_vat",
 	},
@@ -344,6 +361,125 @@ doc_events = {
 	},
 }
 
-jinja = {"methods": ["bigdaddy_hospitality.utils.qr_data_uri"]}
+# Tax %, Tax Amt and Total incl. Tax on every item line (display only)
+for _dt in ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice", "POS Invoice",
+		"Material Request", "Supplier Quotation", "Purchase Order", "Purchase Receipt", "Purchase Invoice"):
+	_ev = doc_events.setdefault(_dt, {})
+	_prev = _ev.get("validate")
+	_ev["validate"] = ([_prev] if isinstance(_prev, str) else (_prev or [])) + [
+		"bigdaddy_hospitality.overrides.line_tax.set_line_tax"
+	]
+
+# Reference, department, TDS/TCS and receipt-supplier fallback on the buying documents
+for _dt in ("Purchase Order", "Purchase Receipt", "Purchase Invoice"):
+	_ev = doc_events.setdefault(_dt, {})
+	for _event, _fn in (("before_validate", "before_validate"), ("validate", "validate")):
+		_prev = _ev.get(_event)
+		_ev[_event] = ([_prev] if isinstance(_prev, str) else (_prev or [])) + [
+			f"bigdaddy_hospitality.overrides.purchase.{_fn}"
+		]
+doc_events["Purchase Receipt"]["validate"].append("bigdaddy_hospitality.overrides.receipt.validate")
+doc_events["Purchase Receipt"]["on_submit"] = "bigdaddy_hospitality.overrides.receipt.on_submit"
+doc_events["Purchase Receipt"]["on_cancel"] = "bigdaddy_hospitality.overrides.receipt.on_cancel"
+doc_events["Purchase Order"]["on_update"] = "bigdaddy_hospitality.overrides.purchase.po_on_update"
+doc_events["Purchase Order"]["on_submit"] = "bigdaddy_hospitality.overrides.purchase.po_on_submit"
+
+# PDFs: route base get_pdf to Frappe's Chrome engine when wkhtmltopdf can't be used (see pdf.py)
+before_request = ["bigdaddy_hospitality.pdf.apply"]
+before_job = ["bigdaddy_hospitality.pdf.apply"]
+
+jinja = {"methods": ["bigdaddy_hospitality.utils.qr_data_uri", "bigdaddy_hospitality.utils.bd_address",
+	"bigdaddy_hospitality.utils.bd_party_tax_ids"]}
 
 scheduler_events = {"daily": ["bigdaddy_hospitality.tasks.expire_guest_passes"]}
+
+# ---- Big Daddy procurement controls -------------------------------------------------------------------
+# Every handler below is a no-op until "BD Procurement Settings > Enabled" is ticked on the site, so this
+# block is safe on sites where the procurement setup has not been applied (the code is shared by all sites).
+_P = "bigdaddy_hospitality.procurement"
+
+
+def _bd_add(doctype, event, fn):
+	ev = doc_events.setdefault(doctype, {})
+	prev = ev.get(event)
+	ev[event] = ([prev] if isinstance(prev, str) else list(prev or [])) + [fn]
+
+
+for _dt in ("Material Request", "Request for Quotation", "Supplier Quotation", "Purchase Order", "Purchase Receipt",
+		"Stock Entry", "BD Quotation Comparison", "BD Tender", "BD Procurement Task"):
+	_bd_add(_dt, "before_naming", f"{_P}.naming.before_naming")
+for _dt in ("Material Request", "Request for Quotation", "Supplier Quotation", "Purchase Order", "Purchase Receipt",
+		"Stock Entry", "BD Quotation Comparison", "BD Tender"):
+	_bd_add(_dt, "validate", f"{_P}.context.apply_location")
+_bd_add("Material Request", "validate", f"{_P}.requisition.validate")
+_bd_add("Material Request", "on_update", f"{_P}.requisition.on_update")
+_bd_add("Material Request", "on_submit", f"{_P}.requisition.on_submit")
+_bd_add("Request for Quotation", "validate", f"{_P}.sourcing.rfq_validate")
+_bd_add("Request for Quotation", "on_submit", f"{_P}.sourcing.rfq_on_submit")
+_bd_add("Supplier Quotation", "validate", f"{_P}.sourcing.sq_validate")
+_bd_add("Supplier Quotation", "on_submit", f"{_P}.sourcing.sq_on_submit")
+_bd_add("Supplier", "validate", f"{_P}.sourcing.supplier_validate")
+_bd_add("Purchase Order", "validate", f"{_P}.sourcing.po_validate")
+_bd_add("Purchase Order", "on_submit", f"{_P}.sourcing.po_on_submit")
+_bd_add("Purchase Order", "on_cancel", f"{_P}.sourcing.po_on_cancel")
+_bd_add("*", "on_trash", f"{_P}.audit.on_trash")
+for _dt in ("Custom Field", "Property Setter", "Workflow", "Workflow State", "Workflow Action Master", "Print Format",
+		"Client Script", "Server Script", "Custom DocPerm", "Role", "Role Profile", "Document Naming Rule",
+		"BD Procurement Settings", "Letter Head", "Notification", "Email Template", "Number Card", "Dashboard Chart",
+		"Workspace", "Report"):
+	_bd_add(_dt, "validate", f"{_P}.audit.protect_config")
+for _dt in ("Version", "Activity Log", "Access Log"):
+	_bd_add(_dt, "validate", f"{_P}.audit.protect_logs")
+
+naming_series_variables = {"BDCO": f"{_P}.naming.parse_bdco", "BDFY": f"{_P}.naming.parse_bdfy"}
+permission_query_conditions = {
+	"Material Request": f"{_P}.requisition.mr_conditions",
+	"BD Procurement Task": f"{_P}.assignment.task_conditions",
+}
+has_permission = {
+	"Material Request": f"{_P}.requisition.mr_has_permission",
+	"BD Procurement Task": f"{_P}.assignment.task_has_permission",
+}
+boot_session = f"{_P}.context.boot_session"
+scheduler_events.setdefault("hourly", []).append(f"{_P}.approval.escalate_urgent")
+scheduler_events.setdefault("daily", []).append(f"{_P}.assignment.mark_overdue")
+after_migrate = [after_migrate, f"{_P}.setup.after_migrate"]
+app_include_js.append("/assets/bigdaddy_hospitality/js/bd_procurement.js?v=55")
+for _dt, _js in (("Material Request", "public/js/bd_requisition.js"), ("Request for Quotation", "public/js/bd_sourcing.js"),
+		("Supplier Quotation", "public/js/bd_sourcing.js"), ("Supplier", "public/js/bd_sourcing.js"),
+		("Purchase Order", "public/js/bd_sourcing.js")):
+	_prev = doctype_js.get(_dt)
+	doctype_js[_dt] = ([_prev] if isinstance(_prev, str) else list(_prev or [])) + [_js]
+# Requisition & RFQ enhancements (client feedback 27 Nov 2026): no-ops unless their own switch (or the controls) is on
+_E = f"{_P}.enhancements"
+_bd_add("Material Request", "validate", f"{_E}.mr_validate")
+_bd_add("Request for Quotation", "validate", f"{_E}.rfq_validate")
+_bd_add("Request for Quotation", "before_submit", f"{_E}.rfq_before_submit")  # submit even before e-mail is set up
+_bd_add("Supplier", "before_insert", f"{_P}.suppliers.before_insert")  # full form: approved at once
+_bd_add("Supplier", "validate", f"{_P}.suppliers.validate")  # approval only through approve_supplier
+_bd_add("Supplier", "after_insert", f"{_P}.suppliers.after_insert")  # tell approvers about a supplier waiting
+_bd_add("Supplier Quotation", "validate", f"{_E}.sq_validate")
+_bd_add("Supplier Quotation", "on_submit", f"{_E}.sq_after_change")
+_bd_add("Supplier Quotation", "on_cancel", f"{_E}.sq_after_change")
+_bd_add("Purchase Order", "validate", f"{_E}.po_validate")
+_bd_add("Purchase Order", "before_validate", f"{_P}.contracts.po_before_validate")
+_bd_add("Purchase Order", "validate", f"{_P}.contracts.po_validate")
+_bd_add("Purchase Order", "on_submit", f"{_P}.contracts.po_after_change")
+_bd_add("Purchase Order", "on_cancel", f"{_P}.contracts.po_after_change")
+_bd_add("BD Rate Contract", "before_naming", f"{_P}.naming.before_naming")
+scheduler_events.setdefault("daily", []).append(f"{_P}.contracts.daily_contract_status")
+_bd_add("ToDo", "validate", f"{_P}.assignments.todo_validate")  # short timeline line for assignments
+_bd_add("Notification Log", "before_insert", f"{_P}.assignments.notification_before_insert")  # assignment bell / e-mail subject
+_bd_add("Material Request", "before_validate", f"{_P}.assignments.lock_while_assigned")  # executives: no changes while assigned
+_bd_add("Material Request", "onload", f"{_P}.assignments.mr_onload")  # executives see only the lines assigned to them
+for _dt in ("Material Request", "Purchase Order"):  # approval trail: reason required to reject
+	_bd_add(_dt, "validate", f"{_P}.approvals.validate_transition")
+_bd_add("Comment", "before_insert", f"{_P}.approvals.comment_before_insert")  # remark onto the workflow step
+_bd_add("Comment", "after_insert", f"{_P}.approvals.comment_after_insert")  # tell approvers / the requester
+after_migrate.append(f"{_E}.after_migrate")
+override_whitelisted_methods = {
+	"erpnext.buying.doctype.supplier_quotation.supplier_quotation.make_quotation": f"{_E}.make_quotation",
+}
+doctype_list_js = {"Request for Quotation": "public/js/bd_rfq_list.js"}
+jinja["methods"].append(f"{_P}.print_formats.bd_doc_header")
+jinja["methods"].append(f"{_P}.print_formats.bd_supplier_name")

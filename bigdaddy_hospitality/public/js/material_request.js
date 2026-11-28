@@ -35,7 +35,8 @@ frappe.ui.form.on("Material Request", {
 	material_request_type(frm) {
 		const t = frm.doc.material_request_type;
 		frm.set_value("bd_requisition_type",
-			t === "Purchase" ? "Purchase Requisition" : ["Material Transfer", "Material Issue"].includes(t) ? "Material Indent" : "Other");
+			t === "Purchase" ? "Purchase Requisition" : t === "Manufacture" ? "Work Order Requisition"
+				: ["Material Transfer", "Material Issue"].includes(t) ? "Material Indent" : "Other");
 	},
 	set_from_warehouse(frm) {
 		(frm.doc.items || []).forEach((r) => bd_refresh_line(frm, r.doctype, r.name));

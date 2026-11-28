@@ -1,0 +1,236 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "field:location_code",
+ "creation": "2026-11-27 18:27:52.121432",
+ "description": "A GST-registered place of business of a company: GSTIN, billing and delivery addresses, store and cost centre",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "location_code",
+  "location_name",
+  "company",
+  "is_head_office",
+  "is_active",
+  "cb1",
+  "gstin",
+  "gst_state",
+  "pan",
+  "sb_addr",
+  "billing_address",
+  "billing_address_display",
+  "cb2",
+  "delivery_address",
+  "delivery_address_display",
+  "sb_ops",
+  "default_warehouse",
+  "cost_center",
+  "cb3",
+  "verified",
+  "verified_by",
+  "verified_on"
+ ],
+ "fields": [
+  {
+   "bold": 1,
+   "description": "Short unique code, e.g. GGHL-HO. Cannot be changed later.",
+   "fieldname": "location_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Location Code",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "location_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Location Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_head_office",
+   "fieldtype": "Check",
+   "label": "Head Office"
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Active"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "bold": 1,
+   "fieldname": "gstin",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "GSTIN",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "gst_state",
+   "fieldtype": "Data",
+   "label": "GST State",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pan",
+   "fieldtype": "Data",
+   "label": "PAN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_addr",
+   "fieldtype": "Section Break",
+   "label": "Addresses"
+  },
+  {
+   "description": "GST-registered address printed on documents of this location",
+   "fieldname": "billing_address",
+   "fieldtype": "Link",
+   "label": "Billing Address",
+   "options": "Address"
+  },
+  {
+   "fieldname": "billing_address_display",
+   "fieldtype": "Small Text",
+   "label": "Billing Address Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Where suppliers deliver; defaults to the billing address",
+   "fieldname": "delivery_address",
+   "fieldtype": "Link",
+   "label": "Delivery Address",
+   "options": "Address"
+  },
+  {
+   "fieldname": "delivery_address_display",
+   "fieldtype": "Small Text",
+   "label": "Delivery Address Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_ops",
+   "fieldtype": "Section Break",
+   "label": "Store and Accounts"
+  },
+  {
+   "description": "Main store of this location: indents issue from it, receipts go to it",
+   "fieldname": "default_warehouse",
+   "fieldtype": "Link",
+   "label": "Location Store",
+   "options": "Warehouse"
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Cost Center",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Set by the implementation team after the client confirms legal name, GSTIN and address",
+   "fieldname": "verified",
+   "fieldtype": "Check",
+   "label": "Verified Against Client Records",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verified_by",
+   "fieldtype": "Link",
+   "label": "Verified By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verified_on",
+   "fieldtype": "Datetime",
+   "label": "Verified On",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-27 18:28:04.330533",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "BD Location",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Implementation Team",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "All",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "search_fields": "location_name,company,gstin",
+ "show_title_field_in_link": 1,
+ "sort_field": "company",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "location_name",
+ "track_changes": 1
+}

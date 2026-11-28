@@ -393,10 +393,10 @@ TABS_HTML = '<nav class="bd-tabs" aria-label="Dashboards"></nav>'
 TABS_CSS = """
 :host { display: block; }
 .bd-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.bd-tab { appearance: none; border: 1px solid transparent; background: transparent; color: #4a4658;
+.bd-tab { appearance: none; border: 1px solid transparent; background: transparent; color: var(--bd-text-2, #4a4658);
 	font: 500 14px/1 Inter, system-ui, -apple-system, sans-serif; padding: 10px 16px; border-radius: 8px;
 	cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
-.bd-tab:hover { border-color: #452f78; color: #1f1a2e; }
+.bd-tab:hover { border-color: var(--bd-accent, #452f78); color: var(--bd-text, #1f1a2e); }
 .bd-tab.active, .bd-tab.active:hover { background: #452f78; border-color: #452f78; color: #fff; font-weight: 600; }
 .bd-tab:focus-visible { outline: 2px solid #a24eea; outline-offset: 2px; }
 """

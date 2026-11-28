@@ -99,6 +99,12 @@ def after_install():
 	create_roles()
 	make_custom_fields()
 	ensure_cashier_permissions()
+	from bigdaddy_hospitality.setup.permissions import grant_address_read
+
+	grant_address_read()
+	from bigdaddy_hospitality.setup.permissions import grant_department_read
+
+	grant_department_read()
 	apply_branding()
 
 
@@ -113,6 +119,23 @@ def after_migrate():
 		from bigdaddy_hospitality.setup.dashboard import setup_home_profiles
 
 		setup_home_profiles()
+	from bigdaddy_hospitality.setup.print_styles import apply_print_styles
+
+	apply_print_styles()  # print tables fit the page + signatures; desk edits to the letterhead are kept
+	from bigdaddy_hospitality.setup.inventory_links import (add_inventory_report_links, add_location_link,
+		hide_duplicate_dashboard_links, rename_sidebar_links, rename_sidebar_titles, add_comparison_link,
+		arrange_procurement_sidebar)
+
+	add_inventory_report_links()  # Issue Register under Inventory > Reports
+	rename_sidebar_links()
+	add_location_link()
+	hide_duplicate_dashboard_links()
+	rename_sidebar_titles()
+	add_comparison_link()
+	arrange_procurement_sidebar()
+	from bigdaddy_hospitality.setup.purchase_setup import apply_purchase_ui
+
+	apply_purchase_ui()  # item name column on PO/GRN/bill lines, supplier optional on receipts
 
 
 def create_roles():
@@ -208,7 +231,8 @@ def _ensure(doctype, name, **fields):
 	if frappe.db.exists(doctype, name):
 		return frappe.get_doc(doctype, name)
 	doc = frappe.get_doc({"doctype": doctype, **fields})
-	doc.insert(ignore_permissions=True)
+	# parties may be named by series (CUST-/SUP-): keep these masters at their fixed, linked names
+	doc.insert(ignore_permissions=True, set_name=name if doctype in ("Customer", "Supplier") else None)
 	return doc
 
 

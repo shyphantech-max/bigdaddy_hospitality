@@ -14,6 +14,65 @@
 	--bd-gold-deep: #d3ad3c;
 }
 
+/* ---- surface / text tokens used by every Big Daddy screen; light values are the original palette ---- */
+:root,
+[data-theme="light"] {
+	--bd-canvas: #f6f5f9;
+	--bd-card: #fff;
+	--bd-sunken: #f1eff5;
+	--bd-sunken-2: #e2dfea;
+	--bd-hover: #f4f2f8;
+	--bd-tint: #f1edf9;
+	--bd-border: #e6e4ec;
+	--bd-border-soft: #f0eef4;
+	--bd-border-strong: #cfc5e6;
+	--bd-text: #1f1a2e;
+	--bd-text-2: #4a4658;
+	--bd-muted: #6b6878;
+	--bd-subtle: #8a8796;
+	--bd-accent: #452f78;
+	--bd-active-bg: rgba(69, 47, 120, 0.09);
+	--bd-green: #1e7a43;
+	--bd-green-bg: #e8f5ec;
+	--bd-orange: #b25e09;
+	--bd-orange-bg: #fdf1e3;
+	--bd-red: #b42318;
+	--bd-red-bg: #fdecea;
+	--bd-blue: #1d5fa0;
+	--bd-blue-bg: #e8f1fb;
+	--bd-gold-text: #6b5200;
+	--bd-chart-purple: #452f78;
+}
+
+/* dark mode (Frappe sets data-theme="dark" on <html>, also when "Automatic" resolves to dark) */
+[data-theme="dark"] {
+	--bd-canvas: #141218;
+	--bd-card: #1d1b23;
+	--bd-sunken: #25222d;
+	--bd-sunken-2: #34303d;
+	--bd-hover: #2a2633;
+	--bd-tint: rgba(162, 78, 234, 0.16);
+	--bd-border: #322e3b;
+	--bd-border-soft: #2a2731;
+	--bd-border-strong: #4d4560;
+	--bd-text: #eceaf1;
+	--bd-text-2: #cbc7d4;
+	--bd-muted: #a39fae;
+	--bd-subtle: #85818f;
+	--bd-accent: #b99cf5;
+	--bd-active-bg: rgba(162, 78, 234, 0.18);
+	--bd-green: #5cc98a;
+	--bd-green-bg: rgba(46, 160, 90, 0.18);
+	--bd-orange: #f0ad5c;
+	--bd-orange-bg: rgba(230, 140, 40, 0.18);
+	--bd-red: #ff8b80;
+	--bd-red-bg: rgba(220, 60, 50, 0.2);
+	--bd-blue: #86b9f2;
+	--bd-blue-bg: rgba(60, 130, 220, 0.2);
+	--bd-gold-text: #ffcf3f;
+	--bd-chart-purple: #9d7fe8;
+}
+
 :root,
 [data-theme="light"] {
 	--primary: var(--bd-purple);
@@ -38,7 +97,7 @@
 	background-color: var(--bd-purple-hover) !important;
 }
 .btn-primary-light {
-	color: var(--bd-purple) !important;
+	color: var(--bd-accent) !important;
 }
 
 /* ---- left dock (app rail) in Big Daddy night with gold accents ---- */
@@ -72,12 +131,12 @@
 /* ---- module sidebar: selected item = soft purple pill, no edge bar ---- */
 .body-sidebar .sidebar-item-container.active-sidebar > .standard-sidebar-item,
 .body-sidebar .standard-sidebar-item.active-sidebar {
-	background: rgba(69, 47, 120, 0.09) !important;
+	background: var(--bd-active-bg) !important;
 	box-shadow: none !important;
 	border: none !important;
 	border-left: none !important;
 	border-radius: 8px;
-	color: var(--bd-purple) !important;
+	color: var(--bd-accent) !important;
 	font-weight: 600;
 }
 .body-sidebar .sidebar-item-container.active-sidebar > .standard-sidebar-item::before,
@@ -86,10 +145,10 @@
 }
 .body-sidebar .sidebar-item-container.active-sidebar > .standard-sidebar-item svg,
 .body-sidebar .standard-sidebar-item.active-sidebar svg {
-	color: var(--bd-purple) !important;
+	color: var(--bd-accent) !important;
 }
 .body-sidebar .sidebar-header .header-title {
-	color: var(--bd-purple);
+	color: var(--bd-accent);
 	font-weight: 600;
 }
 
@@ -97,7 +156,7 @@
 a.text-primary,
 .form-link-title,
 .link-btn {
-	color: var(--bd-purple);
+	color: var(--bd-accent);
 }
 input[type="checkbox"]:checked {
 	background-color: var(--bd-purple) !important;
@@ -107,7 +166,7 @@ input[type="checkbox"]:checked {
 /* ---- Guest Pass status pills ---- */
 .indicator-pill.bd-gold {
 	background: rgba(255, 207, 63, 0.2);
-	color: #6b5200;
+	color: var(--bd-gold-text);
 }
 
 /* =====================================================================
@@ -129,7 +188,7 @@ input[type="checkbox"]:checked {
 #page-Workspaces .layout-main,
 #page-Workspaces .layout-main-section-wrapper,
 #page-Workspaces .layout-main-section {
-	background: #f6f5f9 !important;
+	background: var(--bd-canvas) !important;
 }
 #page-Workspaces .codex-editor__redactor {
 	padding-bottom: 24px !important;
@@ -142,7 +201,7 @@ input[type="checkbox"]:checked {
 }
 #page-Workspaces .ce-header .h4,
 #page-Workspaces .ce-header b {
-	color: #1f1a2e !important;
+	color: var(--bd-text) !important;
 	font-size: 16px !important;
 	font-weight: 600 !important;
 	letter-spacing: -0.005em;
@@ -150,8 +209,8 @@ input[type="checkbox"]:checked {
 
 /* every widget is a white card */
 #page-Workspaces .widget {
-	background: #fff !important;
-	border: 1px solid #e9e7f0 !important;
+	background: var(--bd-card) !important;
+	border: 1px solid var(--bd-border) !important;
 	border-radius: 12px !important;
 	box-shadow: none !important;
 }
@@ -161,7 +220,7 @@ input[type="checkbox"]:checked {
 }
 #page-Workspaces .widget:hover,
 #page-Workspaces .widget:focus-within {
-	border-color: var(--bd-purple) !important;
+	border-color: var(--bd-accent) !important;
 	box-shadow: none !important;
 	transform: none !important;
 }
@@ -172,7 +231,7 @@ input[type="checkbox"]:checked {
 	padding: 18px 20px !important;
 }
 #page-Workspaces .number-widget-box .widget-title {
-	color: #6b6878 !important;
+	color: var(--bd-muted) !important;
 	font-size: 12px !important;
 	font-weight: 600 !important;
 	letter-spacing: 0.04em;
@@ -191,12 +250,12 @@ input[type="checkbox"]:checked {
 	padding: 18px 20px 12px !important;
 }
 #page-Workspaces .dashboard-widget-box .widget-title {
-	color: #1f1a2e !important;
+	color: var(--bd-text) !important;
 	font-size: 14px !important;
 	font-weight: 600 !important;
 }
 #page-Workspaces .dashboard-widget-box .widget-subtitle {
-	color: #9a97a6 !important;
+	color: var(--bd-subtle) !important;
 	font-size: 11px !important;
 }
 
@@ -205,7 +264,7 @@ input[type="checkbox"]:checked {
 	padding: 14px 18px !important;
 }
 #page-Workspaces .shortcut-widget-box .widget-title {
-	color: var(--bd-purple) !important;
+	color: var(--bd-accent) !important;
 	font-weight: 600 !important;
 }
 
@@ -216,7 +275,7 @@ input[type="checkbox"]:checked {
 }
 #page-Workspaces .custom-block-widget-box:hover,
 #page-Workspaces .custom-block-widget-box:focus-within {
-	border-color: #e9e7f0 !important;
+	border-color: var(--bd-border) !important;
 }
 #page-Workspaces .custom-block-widget-box .widget-head {
 	display: none !important;
@@ -228,7 +287,7 @@ input[type="checkbox"]:checked {
 #page-desktop .layout-main-section,
 #page-desktop .layout-main-section-wrapper,
 #page-desktop .desktop-container {
-	background: #f6f5f9 !important;
+	background: var(--bd-canvas) !important;
 }
 #page-desktop .desktop-container {
 	display: block !important;
@@ -240,7 +299,7 @@ input[type="checkbox"]:checked {
 	display: block;
 	max-width: 960px;
 	margin: 0 auto 6px;
-	color: #1f1a2e;
+	color: var(--bd-text);
 	font-size: 26px;
 	font-weight: 700;
 	letter-spacing: -0.015em;
@@ -256,7 +315,7 @@ input[type="checkbox"]:checked {
 	content: "Choose where you want to work today.";
 	display: block;
 	margin-bottom: 28px;
-	color: #6b6878;
+	color: var(--bd-muted);
 	font-size: 15px;
 }
 #page-desktop .icons {
@@ -279,8 +338,8 @@ input[type="checkbox"]:checked {
 	height: auto !important;
 	margin: 0 !important;
 	padding: 24px !important;
-	background: #fff;
-	border: 1px solid #e9e7f0;
+	background: var(--bd-card);
+	border: 1px solid var(--bd-border);
 	border-radius: 14px;
 	box-shadow: none !important;
 	transition: border-color 0.15s ease;
@@ -288,7 +347,7 @@ input[type="checkbox"]:checked {
 }
 #page-desktop .desktop-icon:hover,
 #page-desktop .desktop-icon:focus-within {
-	border-color: var(--bd-purple);
+	border-color: var(--bd-accent);
 	box-shadow: none !important;
 	transform: none !important;
 }
@@ -325,7 +384,7 @@ input[type="checkbox"]:checked {
 	min-width: 0 !important;
 }
 #page-desktop .desktop-icon .icon-title {
-	color: #1f1a2e !important;
+	color: var(--bd-text) !important;
 	font-size: 17px !important;
 	font-weight: 600 !important;
 	text-decoration: none !important;
@@ -338,14 +397,14 @@ input[type="checkbox"]:checked {
 }
 #page-desktop .desktop-icon .icon-caption::after {
 	display: block;
-	color: #6b6878;
+	color: var(--bd-muted);
 	font-size: 13px;
 	line-height: 1.5;
 }
 #page-desktop .desktop-icon .icon-subtitle {
 	position: relative;
 	z-index: 1;
-	color: var(--bd-purple) !important;
+	color: var(--bd-accent) !important;
 	font-size: 12px !important;
 	font-weight: 500;
 }
@@ -366,6 +425,48 @@ input[type="checkbox"]:checked {
 #page-desktop .page-body,
 #page-desktop .page-wrapper,
 #page-desktop .page-content {
-	background: #f6f5f9 !important;
+	background: var(--bd-canvas) !important;
 	min-height: calc(100vh - 48px);
+}
+
+/* =====================================================================
+ * Dark mode extras: values that are set inline (charts, number cards)
+ * ===================================================================== */
+/* brand purple (#452f78) is too dark on a dark card: lift it in charts */
+[data-theme="dark"] .frappe-chart rect[style*="452f78"],
+[data-theme="dark"] .frappe-chart rect[style*="69, 47, 120"],
+[data-theme="dark"] .frappe-chart circle[style*="452f78"],
+[data-theme="dark"] .frappe-chart circle[style*="69, 47, 120"],
+[data-theme="dark"] .frappe-chart path.pie-path[style*="452f78"],
+[data-theme="dark"] .frappe-chart path.pie-path[style*="69, 47, 120"] {
+	fill: var(--bd-chart-purple) !important;
+}
+[data-theme="dark"] .frappe-chart path.line-graph-path[style*="452f78"],
+[data-theme="dark"] .frappe-chart path.line-graph-path[style*="69, 47, 120"],
+[data-theme="dark"] .frappe-chart path.donut-path[style*="452f78"],
+[data-theme="dark"] .frappe-chart path.donut-path[style*="69, 47, 120"] {
+	stroke: var(--bd-chart-purple) !important;
+}
+[data-theme="dark"] .chart-legend [style*="452f78"],
+[data-theme="dark"] .chart-legend [style*="69, 47, 120"],
+[data-theme="dark"] .graph-svg-tip [style*="452f78"],
+[data-theme="dark"] .graph-svg-tip [style*="69, 47, 120"] {
+	background: var(--bd-chart-purple) !important;
+	color: var(--bd-chart-purple) !important;
+}
+/* number cards / KPI values coloured brand purple */
+[data-theme="dark"] .number-widget-box [style*="452f78"],
+[data-theme="dark"] .number-widget-box [style*="69, 47, 120"],
+[data-theme="dark"] .bd-kpi-value[style*="452f78"] {
+	color: var(--bd-accent) !important;
+}
+[data-theme="dark"] .bd-kpi-value[style*="1f1a2e"] {
+	color: var(--bd-text) !important;
+}
+/* soft shadows read as smudges on dark: drop them */
+[data-theme="dark"] .bd-menu {
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+[data-theme="dark"] #page-point-of-sale .items-container .item-wrapper:hover {
+	box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
 }

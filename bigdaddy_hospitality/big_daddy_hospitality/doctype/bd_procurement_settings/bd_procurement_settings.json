@@ -1,0 +1,218 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "creation": "2026-11-27 18:27:52.233267",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "company_numbering",
+  "sourcing_enhancements",
+  "min_required_days",
+  "sb_appr",
+  "approval_levels",
+  "thresholds",
+  "approval_basis",
+  "block_purchase_roles_from_approving",
+  "sb_src",
+  "min_quotations",
+  "require_registered_supplier_for_po",
+  "require_comparison_for_po",
+  "stock_check",
+  "cb_src",
+  "urgent_escalation_hours",
+  "default_rfq_days",
+  "po_terms",
+  "sb_budget",
+  "budget_check",
+  "budget_exception_role"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "description": "Turns on approval levels, assignments, numbering and the procurement guards for this site",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable Big Daddy Procurement Controls"
+  },
+  {
+   "description": "Numbers like GGHL/PR/26-27/00001 with the Series hidden. Also on when the controls above are enabled; can be used on its own.",
+   "fieldname": "company_numbering",
+   "fieldtype": "Check",
+   "label": "Company-wise Document Numbering"
+  },
+  {
+   "description": "Specifications tab, purchase history, 7-day rule, value fields for authorised users only, RFQ deadline / Delivery Location, quotation comparison. Also on when the controls above are enabled; can be used on its own.",
+   "fieldname": "sourcing_enhancements",
+   "fieldtype": "Check",
+   "label": "Requisition & RFQ Enhancements"
+  },
+  {
+   "default": "7",
+   "description": "Sundays are not counted. Urgent requisitions may ask for earlier dates with a reason and evidence",
+   "fieldname": "min_required_days",
+   "fieldtype": "Int",
+   "label": "Regular Requisition: Minimum Working Days to Required By"
+  },
+  {
+   "fieldname": "sb_appr",
+   "fieldtype": "Section Break",
+   "label": "Approval Matrix"
+  },
+  {
+   "fieldname": "approval_levels",
+   "fieldtype": "Table",
+   "label": "Approval Levels",
+   "options": "BD Approval Level"
+  },
+  {
+   "description": "Evaluated in order of amount; the first row whose limit covers the value decides the levels",
+   "fieldname": "thresholds",
+   "fieldtype": "Table",
+   "label": "Value Thresholds",
+   "options": "BD Approval Threshold"
+  },
+  {
+   "default": "Both",
+   "description": "Pending client confirmation",
+   "fieldname": "approval_basis",
+   "fieldtype": "Select",
+   "label": "Apply Thresholds On",
+   "options": "Estimated Requisition Value\nFinal Commercial Value\nBoth"
+  },
+  {
+   "default": "1",
+   "fieldname": "block_purchase_roles_from_approving",
+   "fieldtype": "Check",
+   "label": "Purchase Roles Cannot Approve Requisitions"
+  },
+  {
+   "fieldname": "sb_src",
+   "fieldtype": "Section Break",
+   "label": "Sourcing"
+  },
+  {
+   "default": "3",
+   "fieldname": "min_quotations",
+   "fieldtype": "Int",
+   "label": "Minimum Quotations"
+  },
+  {
+   "default": "1",
+   "fieldname": "require_registered_supplier_for_po",
+   "fieldtype": "Check",
+   "label": "Purchase Orders Only to Registered Suppliers"
+  },
+  {
+   "default": "1",
+   "fieldname": "require_comparison_for_po",
+   "fieldtype": "Check",
+   "label": "Purchase Orders Only From Approved Comparison or Tender"
+  },
+  {
+   "default": "Warn",
+   "description": "Guide users to a Material Indent when the store already holds the requested quantity",
+   "fieldname": "stock_check",
+   "fieldtype": "Select",
+   "label": "When Stock Is Available For a Purchase Requisition",
+   "options": "Warn\nBlock\nOff"
+  },
+  {
+   "fieldname": "cb_src",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "4",
+   "fieldname": "urgent_escalation_hours",
+   "fieldtype": "Int",
+   "label": "Escalate Urgent Requisitions After (hours)"
+  },
+  {
+   "default": "7",
+   "fieldname": "default_rfq_days",
+   "fieldtype": "Int",
+   "label": "Default Quotation Deadline (days)"
+  },
+  {
+   "fieldname": "po_terms",
+   "fieldtype": "Text Editor",
+   "label": "Standard Purchase Order Terms"
+  },
+  {
+   "fieldname": "sb_budget",
+   "fieldtype": "Section Break",
+   "label": "Budget"
+  },
+  {
+   "default": "Warn",
+   "fieldname": "budget_check",
+   "fieldtype": "Select",
+   "label": "Budget Validation",
+   "options": "Off\nWarn\nStop"
+  },
+  {
+   "fieldname": "budget_exception_role",
+   "fieldtype": "Link",
+   "label": "Budget Exception Approver",
+   "options": "Role"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-28 00:40:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "BD Procurement Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "BD Implementation Team",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "BD Purchase Head",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "BD Finance Approver",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

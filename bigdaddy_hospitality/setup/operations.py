@@ -13,9 +13,9 @@ from frappe.permissions import add_permission, update_permission_property
 
 REQUESTER = "BD Department Requester"
 WORKFLOW = "BD Requisition and Indent Approval"
-PURCHASE = "doc.material_request_type == 'Purchase'"
+PURCHASE = "doc.material_request_type in ('Purchase', 'Manufacture')"  # Purchase / Work Order Requisition
 INDENT = "doc.material_request_type in ('Material Transfer', 'Material Issue')"
-OTHER = "doc.material_request_type not in ('Purchase', 'Material Transfer', 'Material Issue')"
+OTHER = "doc.material_request_type not in ('Purchase', 'Manufacture', 'Material Transfer', 'Material Issue')"
 
 VAT_RATE_DEFAULT = 22.0  # historical client requirement - NOT a verified legal rate; accountant must approve
 VAT_GROUP = "Alcoholic Beverages"

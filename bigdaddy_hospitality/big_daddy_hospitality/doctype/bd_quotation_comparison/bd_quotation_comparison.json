@@ -1,0 +1,347 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2026-11-27 18:28:03.469974",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "title",
+  "company",
+  "bd_location",
+  "request_for_quotation",
+  "tender",
+  "cb1",
+  "transaction_date",
+  "status",
+  "prepared_by",
+  "workflow_state",
+  "sb_items",
+  "get_quotations",
+  "items",
+  "sb_sum",
+  "quotation_count",
+  "min_quotations",
+  "recommended_value",
+  "lowest_value",
+  "estimated_value",
+  "variance_percent",
+  "cb2",
+  "required_levels",
+  "justification",
+  "bd_action_remarks",
+  "sb_log",
+  "bd_approval_log",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "default": "BDCO./QC/.BDFY./.#####",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Series",
+   "options": "BDCO./QC/.BDFY./.#####",
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Title"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "bd_location",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Location",
+   "options": "BD Location"
+  },
+  {
+   "fieldname": "request_for_quotation",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "RFQ",
+   "options": "Request for Quotation"
+  },
+  {
+   "fieldname": "tender",
+   "fieldtype": "Link",
+   "label": "Tender",
+   "options": "BD Tender"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Today",
+   "fieldname": "transaction_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Date",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nPending Approval\nApproved\nRejected\nOrdered\nCancelled",
+   "read_only": 1
+  },
+  {
+   "default": "__user",
+   "fieldname": "prepared_by",
+   "fieldtype": "Link",
+   "label": "Prepared By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "workflow_state",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Approval State",
+   "no_copy": 1,
+   "options": "Workflow State"
+  },
+  {
+   "fieldname": "sb_items",
+   "fieldtype": "Section Break",
+   "label": "Supplier Offers"
+  },
+  {
+   "fieldname": "get_quotations",
+   "fieldtype": "Button",
+   "label": "Get Submitted Supplier Quotations"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Offers",
+   "options": "BD Quotation Comparison Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sb_sum",
+   "fieldtype": "Section Break",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "quotation_count",
+   "fieldtype": "Int",
+   "label": "Suppliers Compared",
+   "read_only": 1
+  },
+  {
+   "fieldname": "min_quotations",
+   "fieldtype": "Int",
+   "label": "Minimum Required",
+   "read_only": 1
+  },
+  {
+   "bold": 1,
+   "fieldname": "recommended_value",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Recommended Landed Value",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lowest_value",
+   "fieldtype": "Currency",
+   "label": "Lowest Landed Value (item-wise)",
+   "read_only": 1
+  },
+  {
+   "description": "Indicative value of the requisition lines at historical prices",
+   "fieldname": "estimated_value",
+   "fieldtype": "Currency",
+   "label": "Requisition Estimate (compared lines)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "variance_percent",
+   "fieldtype": "Percent",
+   "label": "Recommended vs Estimate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "required_levels",
+   "fieldtype": "Int",
+   "label": "Approval Levels Required",
+   "read_only": 1
+  },
+  {
+   "description": "Required when fewer than the minimum quotations, a higher-priced supplier, deviations or an exception",
+   "fieldname": "justification",
+   "fieldtype": "Small Text",
+   "label": "Overall Justification"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "bd_action_remarks",
+   "fieldtype": "Small Text",
+   "label": "Approval Remarks",
+   "no_copy": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "sb_log",
+   "fieldtype": "Section Break",
+   "label": "Approval Trail"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "bd_approval_log",
+   "fieldtype": "Table",
+   "label": "Approval Log",
+   "no_copy": 1,
+   "options": "BD Approval Log",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "BD Quotation Comparison",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-11-27 22:40:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "BD Quotation Comparison",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Purchase Head",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Purchase Executive",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Finance Approver",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Operations Head",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Corporate Management",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Ownership",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "search_fields": "request_for_quotation,company,status",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

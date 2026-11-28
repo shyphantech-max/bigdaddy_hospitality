@@ -63,11 +63,14 @@ class TestManagementDashboard(IntegrationTestCase):
 		setup_management_dashboard()
 		card = frappe.get_doc("Number Card", "BD Sales This Month")
 		before = get_result(card.as_dict(), card.filters_json)
-		si = frappe.get_last_doc("Sales Invoice", {"docstatus": 1})
+		si = frappe.get_last_doc("Sales Invoice", {"docstatus": 1, "is_pos": 0}) if frappe.db.exists(
+			"Sales Invoice", {"docstatus": 1, "is_pos": 0}) else None  # a POS sale is tied to its shift
 		if not si:
 			self.skipTest("no submitted Sales Invoice on this site")
 		new = frappe.copy_doc(si)
 		new.posting_date = frappe.utils.today()
+		new.due_date = frappe.utils.today()  # the copied invoice's due date / schedule may be in the past
+		new.payment_schedule = []
 		new.set_posting_time = 1
 		new.update_stock = 0
 		new.payments = []

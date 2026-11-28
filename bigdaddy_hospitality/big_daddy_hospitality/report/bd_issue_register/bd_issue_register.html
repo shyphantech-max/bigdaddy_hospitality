@@ -1,0 +1,82 @@
+{%
+	var f = filters || {};
+	var cols = (columns || []).filter(function (c) { return !c.hidden; });
+	var view = f.report_type || "Issue Item Detail";
+	var company = f.company || frappe.defaults.get_user_default("Company") || "";
+	var parts = [];
+	if (f.from_date) parts.push("Date: " + frappe.datetime.str_to_user(f.from_date) + " to " + frappe.datetime.str_to_user(f.to_date));
+	if (f.issue_store) parts.push("Issue Store: " + f.issue_store.replace(/ - [^-]+$/, "").toUpperCase());
+	if (f.receiving_store) parts.push("Receiving Store: " + f.receiving_store.replace(/ - [^-]+$/, "").toUpperCase());
+	if (f.department) parts.push("Department: " + f.department);
+	if (f.category) parts.push("Category: " + f.category.toUpperCase());
+	if (f.issue_type) parts.push("Issue Type: " + f.issue_type);
+	var order = { "Issue Item Detail": "Item Name", "Issue Item Detail - Receiving Store Wise": "Receiving Store , Item Name",
+		"Issue List - Date Wise": "Date", "Issue List - Receiving Store Wise": "Date", "Issue List - Issue Type Wise": "Date" }[view];
+	parts.push("Order By:" + order);
+	var num = { Currency: 1, Float: 1, Int: 1, Percent: 1 };
+	function cell(c, row) {
+		var v = row[c.fieldname];
+		if (v === undefined || v === null || v === "") return "";
+		if (c.fieldtype === "Currency" || c.fieldtype === "Float") return format_number(v, null, 2);
+		if (c.fieldtype === "Percent") return flt(v) ? format_number(v, null, 2) : "";
+		if (c.fieldtype === "Date") return frappe.datetime.str_to_user(v);
+		return frappe.utils.escape_html(String(v)).replace(/\n/g, "<br>");
+	}
+%}
+<style>
+	.bdir { font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; color: #000; }
+	.bdir .top { display: flex; justify-content: space-between; align-items: flex-start; }
+	.bdir .top .meta { width: 26%; font-size: 10.5px; line-height: 1.8; }
+	.bdir .top .meta b { display: inline-block; min-width: 80px; }
+	.bdir .top .mid { width: 48%; text-align: center; }
+	.bdir .co { color: #0b2a8a; font-weight: 700; font-size: 16px; }
+	.bdir .ttl { color: #8a1c8a; font-weight: 700; font-size: 14px; margin-top: 4px; }
+	.bdir .pg { width: 26%; text-align: right; font-size: 10.5px; }
+	.bdir .flt { border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; padding: 2px 0; margin-top: 6px; }
+	.bdir table { width: 100%; border-collapse: collapse; margin-top: 2px; }
+	.bdir th { text-align: left; font-weight: 700; padding: 4px 4px; border-bottom: 1.5px solid #000; vertical-align: bottom; }
+	.bdir td { padding: 3px 4px; vertical-align: top; }
+	.bdir .r { text-align: right; white-space: nowrap; }
+	.bdir tr.grp td { font-weight: 700; padding-top: 8px; }
+	.bdir tr.tot td { font-weight: 700; }
+	.bdir tr.tot td.r.v span { border-top: 1px dotted #000; border-bottom: 1px dotted #000; padding: 2px 0 2px 12px; display: inline-block; }
+	.bdir td.remark { width: 22%; }
+	@media print { .bdir thead { display: table-header-group; } .bdir tr { page-break-inside: avoid; } }
+</style>
+<div class="bdir">
+	<div class="top">
+		<div class="meta"><b>{%= __("Printed By") %} :</b> {%= frappe.utils.escape_html(frappe.session.user_fullname || frappe.session.user) %}<br>
+			<b>{%= __("Printed Date") %} :</b> {%= frappe.datetime.str_to_user(frappe.datetime.now_datetime()) %}</div>
+		<div class="mid"><div class="co">{%= frappe.utils.escape_html(company) %}</div>
+			<div class="ttl">{%= __("Issue Register") %} - [{%= __(view) %}]</div></div>
+		<div class="pg"></div>
+	</div>
+	<div class="flt">{%= frappe.utils.escape_html(parts.join(" ")) %}</div>
+	<table>
+		<thead><tr>
+			{% for (var i = 0; i < cols.length; i++) { %}
+				<th class="{%= num[cols[i].fieldtype] ? 'r' : '' %}">{%= cols[i].label %}</th>
+			{% } %}
+		</tr></thead>
+		<tbody>
+		{% for (var j = 0; j < data.length; j++) { var row = data[j]; %}
+			{% if (row._group) { %}
+				<tr class="grp"><td colspan="{%= cols.length %}">{%= frappe.utils.escape_html(row._label || "") %}</td></tr>
+			{% } else if (row._total) { %}
+				<tr class="tot">
+				{% for (var k = 0; k < cols.length; k++) { var c = cols[k]; var v = cell(c, row); %}
+					{% if (k === 0) { %}<td>{%= frappe.utils.escape_html(row._label || "") %}</td>
+					{% } else { %}<td class="{%= num[c.fieldtype] ? 'r' : '' %}{%= v ? ' v' : '' %}">{% if (v) { %}<span>{%= v %}</span>{% } %}</td>{% } %}
+				{% } %}
+				</tr>
+			{% } else { %}
+				<tr>
+				{% for (var k = 0; k < cols.length; k++) { var c = cols[k]; %}
+					<td class="{%= num[c.fieldtype] ? 'r' : '' %}{%= c.fieldname === 'remark' ? ' remark' : '' %}">{%= cell(c, row) %}</td>
+				{% } %}
+				</tr>
+			{% } %}
+		{% } %}
+		</tbody>
+	</table>
+</div>

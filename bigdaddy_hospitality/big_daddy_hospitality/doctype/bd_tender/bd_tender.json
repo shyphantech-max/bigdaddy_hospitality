@@ -1,0 +1,463 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2026-11-27 18:28:03.593331",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "tender_title",
+  "company",
+  "bd_location",
+  "tender_category",
+  "tender_type",
+  "evaluation_method",
+  "cb1",
+  "tender_period",
+  "start_date",
+  "closing_date",
+  "pre_bid_date",
+  "emd_amount",
+  "valid_from",
+  "valid_to",
+  "status",
+  "workflow_state",
+  "sb_items",
+  "get_consumption",
+  "items",
+  "sb_sup",
+  "suppliers",
+  "sb_terms",
+  "technical_requirements",
+  "commercial_requirements",
+  "cb2",
+  "payment_terms",
+  "terms",
+  "sb_bids",
+  "bids_opened_on",
+  "bids_opened_by",
+  "evaluation_html",
+  "bids",
+  "evaluation_notes",
+  "bd_action_remarks",
+  "sb_corr",
+  "corrigenda",
+  "sb_contracts",
+  "contracts_html",
+  "sb_log",
+  "bd_approval_log",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "default": "BDCO./TND/.BDFY./.#####",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Series",
+   "options": "BDCO./TND/.BDFY./.#####",
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "tender_title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tender Title",
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "bd_location",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Location",
+   "options": "BD Location"
+  },
+  {
+   "fieldname": "tender_category",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Category",
+   "options": "Vegetables\nFruits\nGrocery\nDairy\nF&B Operational Supplies\nHousekeeping Materials\nEngineering Consumables\nOther",
+   "reqd": 1
+  },
+  {
+   "default": "Limited Tender",
+   "fieldname": "tender_type",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Tender Type",
+   "options": "Open Tender\nLimited Tender\nSingle Source"
+  },
+  {
+   "default": "Lowest landed rate (L1)",
+   "description": "Two-envelope: only technically qualified bidders are ranked and may be awarded",
+   "fieldname": "evaluation_method",
+   "fieldtype": "Select",
+   "label": "Evaluation",
+   "options": "Lowest landed rate (L1)\nTwo-envelope (technical, then rate)"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Monthly",
+   "fieldname": "tender_period",
+   "fieldtype": "Select",
+   "label": "Tender Period",
+   "options": "Monthly\nQuarterly\nAnnual\nOne-time",
+   "reqd": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Tender Start",
+   "reqd": 1
+  },
+  {
+   "fieldname": "closing_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Submission Closes",
+   "reqd": 1
+  },
+  {
+   "fieldname": "pre_bid_date",
+   "fieldtype": "Date",
+   "label": "Pre-bid Queries By"
+  },
+  {
+   "description": "Optional. Bidders without EMD received cannot be awarded",
+   "fieldname": "emd_amount",
+   "fieldtype": "Currency",
+   "label": "Earnest Money Deposit (per bidder)"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "label": "Contract Valid From"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "valid_to",
+   "fieldtype": "Date",
+   "label": "Contract Valid To"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nOpen\nClosed\nBids Opened\nPending Award Approval\nAwarded\nExpired\nCancelled",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "workflow_state",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Approval State",
+   "no_copy": 1,
+   "options": "Workflow State"
+  },
+  {
+   "fieldname": "sb_items",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "get_consumption",
+   "fieldtype": "Button",
+   "label": "Refresh Historical Consumption"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "BD Tender Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sb_sup",
+   "fieldtype": "Section Break",
+   "label": "Participating Suppliers"
+  },
+  {
+   "fieldname": "suppliers",
+   "fieldtype": "Table",
+   "label": "Suppliers",
+   "options": "BD Tender Supplier"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "sb_terms",
+   "fieldtype": "Section Break",
+   "label": "Requirements and Terms"
+  },
+  {
+   "fieldname": "technical_requirements",
+   "fieldtype": "Small Text",
+   "label": "Technical Requirements"
+  },
+  {
+   "fieldname": "commercial_requirements",
+   "fieldtype": "Small Text",
+   "label": "Commercial Requirements"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payment_terms",
+   "fieldtype": "Small Text",
+   "label": "Payment Terms"
+  },
+  {
+   "fieldname": "terms",
+   "fieldtype": "Text Editor",
+   "label": "Tender Terms and Conditions"
+  },
+  {
+   "fieldname": "sb_bids",
+   "fieldtype": "Section Break",
+   "label": "Supplier Rates and Evaluation"
+  },
+  {
+   "fieldname": "bids_opened_on",
+   "fieldtype": "Datetime",
+   "label": "Bids Opened On",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "bids_opened_by",
+   "fieldtype": "Link",
+   "label": "Bids Opened By",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "evaluation_html",
+   "fieldtype": "HTML",
+   "label": "Evaluation"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "bids",
+   "fieldtype": "Table",
+   "label": "Bids (sealed until opened)",
+   "options": "BD Tender Bid"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "evaluation_notes",
+   "fieldtype": "Small Text",
+   "label": "Evaluation and Award Justification"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "bd_action_remarks",
+   "fieldtype": "Small Text",
+   "label": "Approval Remarks",
+   "no_copy": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "sb_corr",
+   "fieldtype": "Section Break",
+   "label": "Corrigenda (changes after publication)"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "corrigenda",
+   "fieldtype": "Table",
+   "label": "Corrigenda",
+   "no_copy": 1,
+   "options": "BD Tender Corrigendum",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_contracts",
+   "fieldtype": "Section Break",
+   "label": "Rate Contracts"
+  },
+  {
+   "fieldname": "contracts_html",
+   "fieldtype": "HTML",
+   "label": "Rate Contracts"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "sb_log",
+   "fieldtype": "Section Break",
+   "label": "Approval Trail"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "bd_approval_log",
+   "fieldtype": "Table",
+   "label": "Approval Log",
+   "no_copy": 1,
+   "options": "BD Approval Log",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "BD Tender",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-11-28 00:10:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "BD Tender",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Purchase Head",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Purchase Executive",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Finance Approver",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Operations Head",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Corporate Management",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Ownership",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase User"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "search_fields": "tender_title,tender_category,company,status",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "tender_title",
+ "track_changes": 1
+}
