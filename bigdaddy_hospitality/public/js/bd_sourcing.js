@@ -29,59 +29,135 @@
 		},
 	});
 
-	// Get Items From > Possible Supplier with several suppliers: the open requisition lines whose items any of them
-	// supply (ERPNext's mapper, run once per supplier; enhancements.items_from_possible_suppliers drops repeats)
+	// Get Items From > Possible Supplier with several suppliers: a searchable picker showing, per supplier, how many
+	// open requisition lines of this company carry an item they supply (Item > Supplier Items). Items come from
+	// ERPNext's mapper, run once per supplier (enhancements.items_from_possible_suppliers drops repeats).
+	frappe.dom.set_style(`
+.bd-ps-intro{color:var(--text-muted);font-size:var(--text-sm);margin-bottom:12px;line-height:1.5}
+.bd-ps-bar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.bd-ps-bar .bd-ps-search{flex:1}
+.bd-ps-bar label{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;font-size:var(--text-sm);color:var(--text-muted);cursor:pointer}
+.bd-ps-list{border:1px solid var(--border-color);border-radius:10px;max-height:340px;overflow-y:auto}
+.bd-ps-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border-color);cursor:pointer;margin:0}
+.bd-ps-row:last-child{border-bottom:0}
+.bd-ps-row:hover{background:var(--fg-hover-color)}
+.bd-ps-row.on{background:var(--control-bg)}
+.bd-ps-row input{margin:0;flex:none}
+.bd-ps-row .n{flex:1;min-width:0}
+.bd-ps-row .n b{display:block;font-weight:500;color:var(--text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-ps-row .n small{color:var(--text-muted)}
+.bd-ps-pill{flex:none;font-size:var(--text-xs);padding:2px 10px;border-radius:999px;background:var(--bg-gray);color:var(--text-muted)}
+.bd-ps-pill.has{background:var(--bg-green);color:var(--text-on-green)}
+.bd-ps-empty{padding:28px 14px;text-align:center;color:var(--text-muted);font-size:var(--text-sm)}
+.bd-ps-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:var(--text-sm);color:var(--text-muted)}
+.bd-ps-foot a{color:var(--text-muted);text-decoration:underline;cursor:pointer}
+.bd-ps-foot b{color:var(--text-color);font-weight:500}`, "bd-possible-suppliers");
+
 	function possible_suppliers(frm) {
+		const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+		const picked = new Set();
+		let all = [];
 		const d = new frappe.ui.Dialog({
 			title: __("Select Possible Suppliers"),
+			size: "large",
 			fields: [
-				{
-					fieldname: "suppliers", fieldtype: "MultiSelectList", label: __("Suppliers"), reqd: 1,
-					get_data: (txt) => frappe.db.get_link_options("Supplier", txt, { disabled: 0 }),
-					description: __("Gets the items of open purchase requisitions that these suppliers supply"),
-				},
-				{ fieldname: "add_suppliers", fieldtype: "Check", label: __("Also add them to the Suppliers table"), default: 1 },
+				{ fieldname: "picker", fieldtype: "HTML" },
+				{ fieldname: "add_suppliers", fieldtype: "Check", label: __("Also add the selected suppliers to the Suppliers table"), default: 1 },
 			],
 			primary_action_label: __("Get Items"),
 			primary_action(v) {
-				const sups = v.suppliers || [];
-				if (!sups.length) return;
+				const sups = [...picked];
+				if (!sups.length) return frappe.show_alert({ message: __("Select at least one supplier"), indicator: "orange" });
 				d.hide();
-				frm.doc.items = (frm.doc.items || []).filter((r) => r.item_code); // drop the empty starter row
-				const before = frm.doc.items.length;
-				frappe.call({
-					type: "POST",
-					method: "frappe.model.mapper.map_docs",
-					args: {
-						method: "bigdaddy_hospitality.procurement.enhancements.items_from_possible_suppliers",
-						source_names: sups,
-						target_doc: frm.doc,
-					},
-					freeze: true,
-					freeze_message: __("Getting items ..."),
-				}).then((r) => {
-					if (!r.message) return;
-					frappe.model.sync(r.message);
-					if (v.add_suppliers) {
-						frm.doc.suppliers = (frm.doc.suppliers || []).filter((s) => s.supplier);
-						const have = new Set(frm.doc.suppliers.map((s) => s.supplier));
-						sups.filter((s) => !have.has(s)).forEach((s) => {
-							const row = frm.add_child("suppliers", { supplier: s });
-							frm.script_manager.trigger("supplier", row.doctype, row.name);
-						});
-					}
-					frm.dirty();
-					frm.refresh();
-					const added = (frm.doc.items || []).length - before;
-					frappe.show_alert({
-						message: added > 0 ? __("{0} item lines added", [added])
-							: __("No open requisition lines for the selected suppliers' items"),
-						indicator: added > 0 ? "green" : "orange",
-					});
-				});
+				get_items(frm, sups, v.add_suppliers);
 			},
 		});
+		const $p = d.fields_dict.picker.$wrapper.html(`
+			<div class="bd-ps-intro">${esc(__("Tick the suppliers you want quotes from. Items of open purchase requisitions that they supply are added to this RFQ."))}</div>
+			<div class="bd-ps-bar">
+				<input type="text" class="form-control bd-ps-search" placeholder="${esc(__("Search supplier or group"))}">
+				<label><input type="checkbox" class="bd-ps-only"> ${esc(__("Only with matching items"))}</label>
+			</div>
+			<div class="bd-ps-list"><div class="bd-ps-empty">${esc(__("Loading suppliers ..."))}</div></div>
+			<div class="bd-ps-foot"><span class="bd-ps-sum"></span><a class="bd-ps-clear">${esc(__("Clear selection"))}</a></div>`);
+
+		function summary() {
+			const lines = all.filter((s) => picked.has(s.name)).reduce((t, s) => t + (s.lines || 0), 0);
+			$p.find(".bd-ps-sum").html(picked.size
+				? `<b>${picked.size}</b> ${esc(picked.size === 1 ? __("supplier selected") : __("suppliers selected"))}` +
+					` · ${esc(__("up to {0} item lines", [lines]))}`
+				: esc(__("No supplier selected")));
+			$p.find(".bd-ps-clear").toggle(picked.size > 0);
+			d.set_primary_action(picked.size ? __("Get Items ({0})", [picked.size]) : __("Get Items"), d.primary_action);
+		}
+		function render() {
+			const q = ($p.find(".bd-ps-search").val() || "").toLowerCase().trim();
+			const only = $p.find(".bd-ps-only").is(":checked");
+			const rows = all.filter((s) => (!only || s.lines) &&
+				(!q || [s.supplier_name, s.name, s.supplier_group].some((x) => (x || "").toLowerCase().includes(q))));
+			$p.find(".bd-ps-list").html(rows.length ? rows.map((s) => `
+				<label class="bd-ps-row ${picked.has(s.name) ? "on" : ""}" data-name="${esc(s.name)}">
+					<input type="checkbox" ${picked.has(s.name) ? "checked" : ""}>
+					<span class="n"><b>${esc(s.supplier_name || s.name)}</b>
+						<small>${esc([s.supplier_group, s.supplier_name && s.supplier_name !== s.name ? s.name : ""].filter(Boolean).join(" · "))}</small></span>
+					<span class="bd-ps-pill ${s.lines ? "has" : ""}">${esc(s.lines
+						? (s.lines === 1 ? __("1 open line") : __("{0} open lines", [s.lines])) : __("No open lines"))}</span>
+				</label>`).join("") : `<div class="bd-ps-empty">${esc(__("No suppliers match"))}</div>`);
+		}
+		$p.on("input", ".bd-ps-search", render);
+		$p.on("change", ".bd-ps-only", render);
+		$p.on("change", ".bd-ps-row input", function () {
+			const $row = $(this).closest(".bd-ps-row"), name = $row.attr("data-name");
+			this.checked ? picked.add(name) : picked.delete(name);
+			$row.toggleClass("on", this.checked);
+			summary();
+		});
+		$p.on("click", ".bd-ps-clear", () => { picked.clear(); render(); summary(); });
+
 		d.show();
+		summary();
+		frappe.xcall("bigdaddy_hospitality.procurement.enhancements.possible_supplier_options", { company: frm.doc.company })
+			.then((list) => {
+				all = list || [];
+				$p.find(".bd-ps-only").prop("checked", all.some((s) => s.lines)); // matching suppliers first, when any
+				render();
+				setTimeout(() => $p.find(".bd-ps-search").trigger("focus"), 200);
+			});
+	}
+
+	function get_items(frm, sups, add_suppliers) {
+		frm.doc.items = (frm.doc.items || []).filter((r) => r.item_code); // drop the empty starter row
+		const before = frm.doc.items.length;
+		frappe.call({
+			type: "POST",
+			method: "frappe.model.mapper.map_docs",
+			args: {
+				method: "bigdaddy_hospitality.procurement.enhancements.items_from_possible_suppliers",
+				source_names: sups,
+				target_doc: frm.doc,
+			},
+			freeze: true,
+			freeze_message: __("Getting items ..."),
+		}).then((r) => {
+			if (!r.message) return;
+			frappe.model.sync(r.message);
+			if (add_suppliers) {
+				frm.doc.suppliers = (frm.doc.suppliers || []).filter((s) => s.supplier);
+				const have = new Set(frm.doc.suppliers.map((s) => s.supplier));
+				sups.filter((s) => !have.has(s)).forEach((s) => {
+					const row = frm.add_child("suppliers", { supplier: s });
+					frm.script_manager.trigger("supplier", row.doctype, row.name);
+				});
+			}
+			frm.dirty();
+			frm.refresh();
+			const added = (frm.doc.items || []).length - before;
+			frappe.show_alert({
+				message: added > 0 ? __("{0} item lines added", [added])
+					: __("No open requisition lines for the selected suppliers' items"),
+				indicator: added > 0 ? "green" : "orange",
+			});
+		});
 	}
 	frappe.ui.form.on("Request for Quotation", {
 		setup(frm) {

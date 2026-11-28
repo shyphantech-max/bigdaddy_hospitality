@@ -1358,16 +1358,47 @@ def items_from_possible_suppliers(source_name: str, target_doc=None):
 	)
 	from frappe.model.document import Document
 
+	before = target_doc if isinstance(target_doc, (dict, Document)) else json.loads(target_doc or "{}")
+	company = before.get("company")  # read first: mapping a requisition copies its company onto the RFQ
 	doc = get_item_from_material_requests_based_on_supplier(source_name, target_doc)
 	if not isinstance(doc, Document):  # no requisition lines for this supplier: the RFQ comes back unchanged
 		doc = frappe.get_doc(json.loads(doc) if isinstance(doc, str) else doc)
+	if company:
+		doc.company = company
+	# ERPNext's mapper reads requisitions of every company: keep only this RFQ's company
+	mrs = {r.material_request for r in doc.get("items") or [] if r.get("material_request")}
+	company_of = dict(frappe.get_all("Material Request", filters={"name": ["in", list(mrs)]}, fields=["name", "company"],
+		as_list=True)) if mrs else {}
 	seen, keep = set(), []
 	for row in doc.get("items") or []:
 		key = row.get("material_request_item")
 		if key:  # lines typed in by hand have no requisition line and are always kept
-			if key in seen:
+			if key in seen or (doc.company and company_of.get(row.material_request) != doc.company):
 				continue
 			seen.add(key)
 		keep.append(row)
 	doc.set("items", keep)
 	return doc
+
+
+@frappe.whitelist()
+def possible_supplier_options(company: str | None = None) -> list[dict]:
+	"""Suppliers for the Possible Supplier picker, with the number of open purchase requisition lines (of `company`)
+	whose item they supply (Item > Supplier Items). Suppliers with lines first."""
+	frappe.has_permission("Supplier", "read", throw=True)
+	filters = {"disabled": 0}
+	if frappe.get_meta("Supplier").has_field("bd_supplier_status"):
+		filters["bd_supplier_status"] = ["!=", "Blocked"]
+	sups = frappe.get_list("Supplier", filters=filters, fields=["name", "supplier_name", "supplier_group"],
+		order_by="supplier_name asc", limit_page_length=0)
+	counts = dict(frappe.db.sql(f"""
+		select isup.supplier, count(distinct mri.name)
+		from `tabItem Supplier` isup
+		join `tabMaterial Request Item` mri on mri.item_code = isup.parent
+		join `tabMaterial Request` mr on mr.name = mri.parent
+		where isup.parenttype = 'Item' and mr.docstatus = 1 and mr.material_request_type = 'Purchase'
+			and mr.status != 'Stopped' and mr.per_ordered < 99.99 {"and mr.company = %(company)s" if company else ""}
+		group by isup.supplier""", {"company": company}))
+	for s in sups:
+		s["lines"] = counts.get(s.name, 0)
+	return sorted(sups, key=lambda s: (-s["lines"], (s.supplier_name or s.name).lower()))
