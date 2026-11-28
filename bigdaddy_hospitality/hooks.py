@@ -306,6 +306,7 @@ app_include_js = [
 	"/assets/bigdaddy_hospitality/js/bd_home.js?v=65",
 	"/assets/bigdaddy_hospitality/js/bd_item_tax.js?v=2",
 	"/assets/bigdaddy_hospitality/js/bd_print_fix.js?v=3",
+	"/assets/bigdaddy_hospitality/js/bd_composer.js?v=1",  # e-mail composer without Email Account access
 ]
 web_include_css = ["bigdaddy_login.bundle.css"]
 web_include_js = ["bigdaddy_login.bundle.js"]
@@ -477,8 +478,11 @@ for _dt in ("Material Request", "Purchase Order"):  # approval trail: reason req
 _bd_add("Comment", "before_insert", f"{_P}.approvals.comment_before_insert")  # remark onto the workflow step
 _bd_add("Comment", "after_insert", f"{_P}.approvals.comment_after_insert")  # tell approvers / the requester
 after_migrate.append(f"{_E}.after_migrate")
+after_migrate.append("bigdaddy_hospitality.overrides.composer.scope_templates")  # templates per document type
 override_whitelisted_methods = {
 	"erpnext.buying.doctype.supplier_quotation.supplier_quotation.make_quotation": f"{_E}.make_quotation",
+	# "Use template" in New Email: BD templates use {{ doc.* }} (see overrides/composer.py)
+	"frappe.email.doctype.email_template.email_template.get_email_template": "bigdaddy_hospitality.overrides.composer.get_email_template",
 }
 doctype_list_js = {"Request for Quotation": "public/js/bd_rfq_list.js"}
 jinja["methods"].append(f"{_P}.print_formats.bd_doc_header")
