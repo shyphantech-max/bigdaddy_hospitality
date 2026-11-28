@@ -690,6 +690,17 @@ def _fields() -> dict:
 				hidden=1, read_only=1, no_copy=1, description="For the supplier e-mail template"),
 			F(fieldname="bd_deadline_text", label="RFQ Deadline (text)", fieldtype="Data", insert_after="bd_quotes_received",
 				hidden=1, read_only=1, no_copy=1, description="For the supplier e-mail template"),
+			# Address & Contact tab: the GST details of the company's billing / shipping address (client, 28 Nov)
+			F(fieldname="bd_billing_gstin", label="Company GSTIN", fieldtype="Data", insert_after="billing_address_display",
+				read_only=1, fetch_from="billing_address.bd_gstin"),
+			F(fieldname="bd_billing_gst_state", label="GST State", fieldtype="Data", insert_after="bd_billing_gstin",
+				read_only=1, fetch_from="billing_address.state"),
+			F(fieldname="bd_company_pan", label="Company PAN", fieldtype="Data", insert_after="bd_billing_gst_state",
+				read_only=1, fetch_from="company.tax_id"),
+			F(fieldname="bd_shipping_gstin", label="Shipping GSTIN", fieldtype="Data", insert_after="shipping_address_display",
+				read_only=1, fetch_from="shipping_address.bd_gstin"),
+			F(fieldname="bd_shipping_gst_state", label="Shipping GST State", fieldtype="Data",
+				insert_after="bd_shipping_gstin", read_only=1, fetch_from="shipping_address.state"),
 		],
 		"Request for Quotation Item": [
 			F(fieldname="bd_spec_section", label="Specifications", fieldtype="Section Break", insert_after=None),
