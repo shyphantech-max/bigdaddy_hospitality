@@ -307,6 +307,7 @@ app_include_js = [
 	"/assets/bigdaddy_hospitality/js/bd_item_tax.js?v=2",
 	"/assets/bigdaddy_hospitality/js/bd_print_fix.js?v=3",
 	"/assets/bigdaddy_hospitality/js/bd_composer.js?v=1",  # e-mail composer without Email Account access
+	"/assets/bigdaddy_hospitality/js/bd_assign.js?v=1",  # Assign on procurement docs: Purchase Head / Manager
 ]
 web_include_css = ["bigdaddy_login.bundle.css"]
 web_include_js = ["bigdaddy_login.bundle.js"]
@@ -483,6 +484,9 @@ override_whitelisted_methods = {
 	"erpnext.buying.doctype.supplier_quotation.supplier_quotation.make_quotation": f"{_E}.make_quotation",
 	# "Use template" in New Email: BD templates use {{ doc.* }} (see overrides/composer.py)
 	"frappe.email.doctype.email_template.email_template.get_email_template": "bigdaddy_hospitality.overrides.composer.get_email_template",
+	# Assign / Assign To on procurement documents: Purchase Head and Purchase Manager only (overrides/assign.py)
+	"frappe.desk.form.assign_to.add": "bigdaddy_hospitality.overrides.assign.add",
+	"frappe.desk.form.assign_to.add_multiple": "bigdaddy_hospitality.overrides.assign.add_multiple",
 }
 doctype_list_js = {"Request for Quotation": "public/js/bd_rfq_list.js"}
 jinja["methods"].append(f"{_P}.print_formats.bd_doc_header")
