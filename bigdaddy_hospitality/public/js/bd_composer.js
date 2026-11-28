@@ -42,11 +42,24 @@
 	const C = frappe.views && frappe.views.CommunicationComposer;
 	if (!C || C.prototype.__bd_auto_template || !C.prototype.show_template_banner) return;
 	C.prototype.__bd_auto_template = true;
-	const AUTO = ["Request for Quotation"];
+	// documents whose New Email starts from their template (DocType > Default Email Template; requisitions by state)
+	const AUTO = ["Request for Quotation", "Material Request", "Purchase Order", "BD Tender", "BD Quotation Comparison",
+		"BD Procurement Task"];
+	function pick_template(c, fallback) {
+		const d = c.doc || {}, st = d.workflow_state || "";
+		if (d.doctype === "Material Request" && (d.material_request_type === "Purchase" || !d.material_request_type)) {
+			if (/Rejected|Returned/.test(st)) return "BD Rejection";
+			if (/^Pending/.test(st)) return d.bd_priority === "Urgent" ? "BD Urgent Requisition" : "BD Approval Request";
+			if (/Approved|Sent to Store/.test(st)) return "BD Approval Confirmation";
+			return "BD PR Submitted";
+		}
+		return fallback || c.email_template || (c.frm && c.frm.meta.default_email_template);
+	}
 	const METHOD = "frappe.email.doctype.email_template.email_template.get_email_template"; // our override
 	function render(c, name) {
 		return frappe.xcall(METHOD, { template_name: name, doc: c.doc, sender: c.dialog.get_value("sender") || "",
-			recipients: c.dialog.get_value("recipients") || "", supplier: c.__bd_supplier || "" });
+			recipients: c.dialog.get_value("recipients") || "", supplier: c.__bd_supplier || "" })
+			.then((r) => (r && (r.__tpl = name), r));
 	}
 	// the template's own closing ("Regards, <name>, <company>") when the sender's signature follows anyway
 	const CLOSING = /<p[^>]*>\s*Regards,\s*<br\s*\/?>[\s\S]*?<\/p>\s*$/i;
@@ -72,18 +85,28 @@
 		return `<div style="margin-top:20px">${root.innerHTML}</div>`;
 	}
 	const has_text = (html) => !!frappe.utils.html2text(html || "").trim();
-	const body = (c, r) => (c.__bd_signed ? r.message.replace(CLOSING, "") : r.message);
+	// the filled-in template, marked so a restored draft can be told from a message written by hand
+	const body = (c, r) => `<div data-bd-template="${frappe.utils.escape_html(r.__tpl || "")}">${
+		c.__bd_signed ? r.message.replace(CLOSING, "") : r.message}</div>`;
 	// what an earlier auto-fill left in a restored draft (Frappe brings back the last unsent text when reopened)
-	const OURS = /to quote for the items below|against Request for Quotation/i;
+	const OURS = /to quote for the items below|against Request for Quotation/i; // RFQ drafts made before the marker
 	async function fill(c, name) {
 		if (c.__bd_filled) return;
 		c.__bd_filled = true;
-		const r = await render(c, name);
+		name = pick_template(c, name);
+		if (!name) return;
+		let r;
+		try {
+			r = await render(c, name);
+		} catch (e) {
+			return; // template missing on this site: Frappe's normal composer
+		}
 		if (!r) return;
 		c.__bd_html_sig = !!r.use_html;
 		const rest = tidy_signature((await c.get_signature(c.dialog.get_value("sender") || undefined)) || ""); // the signature only
 		const draft = frappe.utils.html2text(c.get_email_content() || "").replace(frappe.utils.html2text(rest), "").trim();
-		if (draft && !OURS.test(draft)) return; // a message written by hand: keep it ("Use template" is still there)
+		const ours = /data-bd-template=/.test(c.get_email_content() || "") || OURS.test(draft);
+		if (draft && !ours) return; // a message written by hand: keep it ("Use template" is still there)
 		c.__bd_signed = has_text(rest);
 		if (r.use_html) {
 			c.dialog.set_df_property("use_html", "hidden", 0);
@@ -231,6 +254,7 @@
 				let subject = v.subject, content = now;
 				if (untouched) {
 					const r = await frappe.xcall(METHOD, { template_name: t.name, doc: c.doc, sender: v.sender || "", recipients: x.emails.join(", "), supplier: x.supplier });
+					r.__tpl = t.name;
 					content = body(c, r) + rest;
 					if (v.subject === t.subject) subject = r.subject;
 				}
@@ -278,8 +302,11 @@
 
 	async function supplier_picker(c) {
 		if (!c.$composer || c.$composer.find(".bd-sup-row").length) return;
-		const rows = (c.doc.suppliers || []).filter((s) => s.supplier)
-			.map((s) => ({ supplier: s.supplier, supplier_name: s.supplier_name, email_id: s.email_id }));
+		const d = c.doc;
+		const rows = d.doctype === "Purchase Order"
+			? (d.supplier ? [{ supplier: d.supplier, supplier_name: d.supplier_name, email_id: d.contact_email }] : [])
+			: (d.suppliers || []).filter((s) => s.supplier)
+				.map((s) => ({ supplier: s.supplier, supplier_name: s.supplier_name, email_id: s.email_id || s.email }));
 		if (!rows.length) return;
 		const list = (await frappe.xcall("bigdaddy_hospitality.overrides.composer.rfq_supplier_emails", { suppliers: rows })) || [];
 		const esc = frappe.utils.escape_html;

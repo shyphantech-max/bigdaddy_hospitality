@@ -20,6 +20,10 @@ def composer_signature(sender_email: str | None = None) -> dict:
 	return {"signature": row.signature, "email_id": row.email_id} if row else {}
 
 
+# documents whose suppliers sit in a "suppliers" table (one e-mail per supplier, personalised)
+SUPPLIER_TABLES = ("Request for Quotation", "BD Tender")
+
+
 @frappe.whitelist()
 def get_email_template(template_name: str, doc: str | dict, sender: str | None = None,
 		recipients: str | list | None = None, supplier: str | None = None) -> dict:
@@ -36,9 +40,11 @@ def get_email_template(template_name: str, doc: str | dict, sender: str | None =
 		if data.get("name") and frappe.db.exists(data["doctype"], data["name"]):
 			frappe.has_permission(data["doctype"], "read", data["name"], throw=True)
 		context["doc"] = frappe.get_doc(data)
-	if data.get("doctype") == "Request for Quotation":
-		# the supplier e-mail template expects what ERPNext adds per supplier when it sends the RFQ itself
-		sups = [s for s in (data.get("suppliers") or []) if s.get("supplier")]
+	if data.get("doctype") in SUPPLIER_TABLES:
+		# supplier e-mails greet one supplier (ERPNext adds these per supplier when it sends the RFQ itself)
+		sups = [dict(s, email_id=s.get("email_id") or s.get("email")) for s in (data.get("suppliers") or []) if s.get("supplier")]
+		for s in sups:
+			s["supplier_name"] = s.get("supplier_name") or frappe.db.get_value("Supplier", s["supplier"], "supplier_name")
 		# several suppliers: the one whose e-mail is in To (bd_composer.js re-renders when the recipients change)
 		to = recipients if isinstance(recipients, list) else [x for x in (recipients or "").replace(";", ",").split(",")]
 		to = {x.strip().lower() for x in to if x and x.strip()}
