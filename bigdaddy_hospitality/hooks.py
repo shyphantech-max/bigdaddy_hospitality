@@ -307,7 +307,7 @@ app_include_js = [
 	"/assets/bigdaddy_hospitality/js/bd_item_tax.js?v=2",
 	"/assets/bigdaddy_hospitality/js/bd_print_fix.js?v=3",
 	"/assets/bigdaddy_hospitality/js/bd_composer.js?v=1",  # e-mail composer without Email Account access
-	"/assets/bigdaddy_hospitality/js/bd_assign.js?v=1",  # Assign on procurement docs: Purchase Head / Manager
+	"/assets/bigdaddy_hospitality/js/bd_assign.js?v=2",  # Assign on procurement docs: Purchase Head / Manager
 ]
 web_include_css = ["bigdaddy_login.bundle.css"]
 web_include_js = ["bigdaddy_login.bundle.js"]
