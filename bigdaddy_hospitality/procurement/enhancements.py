@@ -413,7 +413,7 @@ def no_repeat_items(doc):
 		seen[r.item_code] = r.idx
 
 
-OLD_TEMPLATE_MARK = ">Required by</th>"  # earlier versions of the BD RFQ e-mail
+OLD_TEMPLATE_MARKS = (">Required by</th>", ">RFQ Deadline</th>")  # earlier versions of the BD RFQ e-mail
 
 
 # earlier greeting: the contact's first name ("Dear DEMO,"); now the supplier's name (client, 28 Nov)
@@ -436,7 +436,7 @@ def _current_template(doc):
 	if doc.get("email_template") != RFQ_TEMPLATE:
 		return
 	for f in ("mfs_html", "message_for_supplier"):
-		if OLD_TEMPLATE_MARK in (doc.get(f) or ""):
+		if any(m in (doc.get(f) or "") for m in OLD_TEMPLATE_MARKS):
 			doc.set(f, RFQ_BODY)
 
 
@@ -1314,19 +1314,18 @@ RFQ_SUBJECT = "Request for Quotation {{ name }} - {{ company }} (quote by {{ bd_
 RFQ_BODY = """<p>Dear {{ supplier_name or supplier or "Supplier" }},</p>
 <p>{{ company }} invites <b>{{ supplier_name }}</b> to quote for the items below against Request for Quotation <b>{{ name }}</b>.
 Please send your best price, GST, delivery lead time, warranty and payment terms <b>on or before {{ bd_deadline_text }}</b>.</p>
-<table style="border-collapse:collapse;width:100%;font-size:13px">
-<tr style="background:#452f78;color:#fff"><th style="padding:6px;text-align:left">#</th><th style="padding:6px;text-align:left">Item</th>
-<th style="padding:6px;text-align:right">Qty</th><th style="padding:6px;text-align:left">RFQ Deadline</th><th style="padding:6px;text-align:left">Delivery Location</th></tr>
-{% for i in items %}<tr style="border-bottom:1px solid #eee"><td style="padding:6px;vertical-align:top">{{ i.idx }}</td>
-<td style="padding:6px;vertical-align:top"><b>{{ i.item_name }}</b> ({{ i.item_code }})
+<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:2px 0 14px"><tr><td style="padding:8px 14px;background:#f4f1fa;border-radius:8px;font-size:13px;color:#3d3553">RFQ <b>{{ name }}</b> &nbsp;&middot;&nbsp; Quote by <b>{{ bd_deadline_text }}</b> &nbsp;&middot;&nbsp; {{ items|length }} item{{ "" if items|length == 1 else "s" }}</td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:13px;line-height:1.45;border:1px solid #e4e1ec">
+<tr style="background:#452f78;color:#ffffff"><th style="padding:9px 10px;text-align:left;width:26px">#</th><th style="padding:9px 10px;text-align:left">Item</th><th style="padding:9px 10px;text-align:right;white-space:nowrap">Qty</th><th style="padding:9px 10px;text-align:left">Deliver to</th></tr>
+{% for i in items %}<tr style="background:{{ '#faf9fc' if loop.index is even else '#ffffff' }}"><td style="padding:8px 10px;vertical-align:top;border-top:1px solid #ece9f2;color:#8a8499">{{ i.idx }}</td>
+<td style="padding:8px 10px;vertical-align:top;border-top:1px solid #ece9f2"><b>{{ i.item_name }}</b>{% if i.item_name != i.item_code %}<br><span style="color:#8a8499;font-size:12px">{{ i.item_code }}</span>{% endif %}
 {% if i.bd_technical_specifications %}<br><span style="color:#555">Specification: {{ i.bd_technical_specifications }}</span>{% endif %}
 {% if i.bd_brand or i.bd_model %}<br><span style="color:#555">Brand / model: {{ [i.bd_brand, i.bd_model]|select|join(" / ") }}</span>{% endif %}
 {% if i.bd_size_dimensions %}<br><span style="color:#555">Size: {{ i.bd_size_dimensions }}</span>{% endif %}
 {% if i.bd_material_quality %}<br><span style="color:#555">Material / quality: {{ i.bd_material_quality }}</span>{% endif %}
 {% if i.bd_additional_instructions %}<br><span style="color:#555">Instructions: {{ i.bd_additional_instructions }}</span>{% endif %}</td>
-<td style="padding:6px;text-align:right;vertical-align:top">{{ (i.qty|int) if (i.qty|float) == (i.qty|int) else i.qty }} {{ i.uom }}</td>
-<td style="padding:6px;vertical-align:top">{{ bd_deadline_text or "" }}</td>
-<td style="padding:6px;vertical-align:top">{{ i.warehouse or "" }}</td></tr>{% endfor %}</table>
+<td style="padding:8px 10px;vertical-align:top;border-top:1px solid #ece9f2;text-align:right;white-space:nowrap"><b>{{ (i.qty|int) if (i.qty|float) == (i.qty|int) else i.qty }}</b> {{ i.uom }}</td>
+<td style="padding:8px 10px;vertical-align:top;border-top:1px solid #ece9f2">{{ (i.warehouse or "").rsplit(" - ", 1)[0] }}</td></tr>{% endfor %}</table>
 <p>The Request for Quotation (PDF) is attached for your reference.</p>
 <p>If you need any clarification on the items or specifications, or any support while preparing your quotation, please feel free to reach out to us. We will be happy to help.</p>
 <p>{{ portal_link }}</p>
@@ -1485,6 +1484,9 @@ def rfq_email_preview(doc: str | dict, supplier: str | None = None) -> dict:
 	if (rfq.name or "").startswith("new-"):
 		rfq.name = _("(number given on save)")
 	_current_greeting(rfq)  # an open form may still hold the earlier greeting until it is saved
+	for f in ("mfs_html", "message_for_supplier"):  # ... or an earlier copy of the whole template
+		if any(m in (rfq.get(f) or "") for m in OLD_TEMPLATE_MARKS):
+			rfq.set(f, RFQ_BODY)
 	rfq.items = [i for i in rfq.items if i.item_code] or rfq.items  # not the empty starter row ("None (None)")
 	if not (rfq.mfs_html if rfq.use_html else rfq.message_for_supplier):
 		return {"empty": _("Choose an e-mail template or write the message.")}

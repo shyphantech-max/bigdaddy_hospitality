@@ -83,6 +83,8 @@
 	// fits the composer's message area (fixed-height window) and scrolls inside, so nothing below is covered
 	frappe.dom.set_style(`
 .email-composer-message-area [data-slot="html_content"]:has(.bd-mail-pv){display:flex;flex-direction:column;flex:1;min-height:0}
+.email-composer-message-area:has(.bd-mail-pv) > [data-slot="content"]:has(> .hide-control){display:none}
+.email-composer-message-area:has(.bd-pv-on){padding-top:12px}
 .bd-pv-on{display:flex;flex-direction:column;flex:1;min-height:0}
 .bd-mail-pv{display:flex;flex-direction:column;border:1px solid var(--border-color);border-radius:10px;overflow:hidden;background:#fff}
 .bd-pv-on > .bd-mail-pv{flex:1;min-height:0}
@@ -124,6 +126,10 @@
 		f.df.onchange = function () {
 			if (prev) prev.apply(this, arguments);
 			if (c.__bd_picking) return;
+			if (c.__bd_bulk) { // edited To by hand: a normal e-mail again
+				set_bulk(c, null);
+				c.$composer && c.$composer.find(".bd-sup-sel").val("");
+			}
 			// typed another address: the picked supplier no longer applies unless the address is still one of theirs
 			const to = String(c.dialog.get_value("recipients") || "").toLowerCase();
 			if (c.__bd_supplier && !(c.__bd_supplier_emails || []).some((e) => to.includes(e.toLowerCase()))) {
@@ -158,6 +164,77 @@
 .bd-sup-row select{flex:1;min-width:0;height:30px;border:1px solid var(--border-color);border-radius:8px;background:var(--control-bg);
  color:var(--text-color);font-size:var(--text-sm);padding:0 10px}
 .bd-sup-row .bd-sup-n{flex:none;color:var(--text-muted);font-size:var(--text-xs)}`, "bd-supplier-picker");
+	// "All suppliers": Send gives each supplier their own e-mail (to their address only), rendered for them
+	function set_bulk(c, targets) {
+		c.__bd_bulk = targets && targets.length ? targets : null;
+		// the composer's visible Send button (Frappe moves the dialog's own one out of sight)
+		const btn = c.$composer && c.$composer.find(".email-composer-send-btn");
+		if (btn && btn.length) {
+			const label = c.__bd_bulk ? __("Send {0} e-mails", [c.__bd_bulk.length]) : __("Send");
+			if (frappe.ui.button && frappe.ui.button.dress) frappe.ui.button.dress(btn, { label, variant: "solid" });
+			else btn.text(label);
+		}
+		c.$composer && c.$composer.find(".bd-sup-n").text(c.__bd_bulk ? __("each supplier gets their own e-mail") : "");
+	}
+	const ask = (msg) => new Promise((ok) => frappe.confirm(msg, () => ok(true), () => ok(false)));
+	async function bulk_send(c, v, atts, print_format, letterhead) {
+		const targets = c.__bd_bulk, t = c.__bd_tpl, now = c.get_email_content();
+		const untouched = !!t && now.startsWith(t.message);
+		if (!untouched && !(await ask(__("The message was edited by hand, so it cannot be personalised. Send this same text to each of the {0} suppliers separately?", [targets.length])))) {
+			return c.dialog.show();
+		}
+		const rest = untouched ? now.slice(t.message.length) : "";
+		const sent = [], failed = [];
+		frappe.dom.freeze(__("Sending {0} e-mails ...", [targets.length]));
+		try {
+			for (const x of targets) {
+				let subject = v.subject, content = now;
+				if (untouched) {
+					const r = await frappe.xcall(METHOD, { template_name: t.name, doc: c.doc, sender: v.sender || "", recipients: x.email, supplier: x.supplier });
+					content = body(c, r) + rest;
+					if (v.subject === t.subject) subject = r.subject;
+				}
+				try {
+					await frappe.xcall("frappe.core.doctype.communication.email.make", {
+						recipients: x.email, cc: v.cc, bcc: v.bcc, subject, content, doctype: c.doc.doctype, name: c.doc.name,
+						send_email: 1, print_format: v.attach_document_print ? print_format || "" : null, sender: v.sender,
+						sender_full_name: v.sender ? frappe.user.full_name() : undefined, email_template: v.email_template,
+						attachments: atts, read_receipt: v.send_read_receipt, print_letterhead: letterhead ? c.is_print_letterhead_checked() : 0,
+						letterhead: letterhead || null, print_language: v.print_language, raw_html: v.use_html,
+					});
+					sent.push(x);
+				} catch (e) {
+					failed.push(x);
+					break; // the same problem (e.g. no outgoing e-mail account) would stop the others too
+				}
+			}
+		} finally {
+			frappe.dom.unfreeze();
+		}
+		const esc = frappe.utils.escape_html;
+		const left = targets.filter((x) => !sent.includes(x));
+		if (sent.length) {
+			c.clear_cache();
+			frappe.utils.play_sound("email");
+		}
+		c.frm && c.frm.reload_doc();
+		frappe.msgprint({
+			title: sent.length === targets.length ? __("E-mails sent") : __("E-mails sent: {0} of {1}", [sent.length, targets.length]),
+			indicator: left.length ? "orange" : "green",
+			message: (sent.length ? `<p>${esc(__("Sent, one e-mail each:"))}</p><ul>${sent.map((x) => `<li>${esc(x.supplier_name)} · ${esc(x.email)}</li>`).join("")}</ul>` : "")
+				+ (left.length ? `<p>${esc(__("Not sent:"))}</p><ul>${left.map((x) => `<li>${esc(x.supplier_name)} · ${esc(x.email)}</li>`).join("")}</ul>` : ""),
+		});
+	}
+	const send_email = C.prototype.send_email;
+	C.prototype.send_email = function (btn, form_values, selected_attachments, print_html, print_format, letterhead) {
+		if (!this.__bd_bulk) return send_email.apply(this, arguments);
+		if (this.frm && !frappe.model.can_email(this.doc.doctype, this.frm)) {
+			return frappe.msgprint(__("You are not allowed to send emails related to this document"));
+		}
+		this.dialog.hide();
+		return bulk_send(this, form_values, selected_attachments, print_format, letterhead);
+	};
+
 	async function supplier_picker(c) {
 		if (!c.$composer || c.$composer.find(".bd-sup-row").length) return;
 		const rows = (c.doc.suppliers || []).filter((s) => s.supplier)
@@ -169,13 +246,25 @@
 		const opts = list.map((s) => `<optgroup label="${esc(s.supplier_name)}">${s.emails.length
 			? s.emails.map((e) => `<option value="${esc(e.email)}" data-s="${esc(s.supplier)}">${esc(e.email)}${e.label ? " · " + esc(e.label) : ""}</option>`).join("")
 			: `<option disabled>${esc(__("no e-mail on this supplier"))}</option>`}</optgroup>`).join("");
+		// one address per supplier for "all suppliers": the one on the RFQ row, else their first
+		const targets = list.filter((s) => s.emails.length).map((s) => ({ supplier: s.supplier, supplier_name: s.supplier_name, email: s.emails[0].email }));
+		const bulk = targets.length > 1 ? `<option value="__all__">${esc(__("All suppliers: one personalised e-mail each ({0})", [targets.length]))}</option>` : "";
 		const $row = $(`<div class="bd-sup-row"><span class="bd-sup-l">${esc(__("Supplier"))}</span>
-			<select class="bd-sup-sel"><option value="">${esc(__("Choose the supplier's e-mail..."))}</option>${opts}</select>
+			<select class="bd-sup-sel"><option value="">${esc(__("Choose the supplier's e-mail..."))}</option>${bulk}${opts}</select>
 			<span class="bd-sup-n">${esc(__("{0} addresses", [count]))}</span></div>`);
 		c.$composer.find(".email-composer-recipients").prepend($row);
 		$row.on("change", ".bd-sup-sel", async function () {
 			const opt = this.selectedOptions[0];
-			if (!opt || !opt.value) return;
+			if (!opt || !opt.value) return set_bulk(c, null);
+			if (opt.value === "__all__") {
+				c.__bd_picking = true;
+				c.__bd_supplier = null;
+				await c.dialog.fields_dict.recipients.set_value(targets.map((t) => t.email).join(", "));
+				c.__bd_picking = false;
+				set_bulk(c, targets);
+				return rerender(c);
+			}
+			set_bulk(c, null);
 			const sup = opt.dataset.s, s = list.find((x) => x.supplier === sup);
 			c.__bd_picking = true;
 			c.__bd_supplier = sup;
