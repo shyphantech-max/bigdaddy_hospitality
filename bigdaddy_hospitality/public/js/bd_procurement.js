@@ -1138,9 +1138,10 @@ frappe.dom.set_style(`
 				frm.set_value("terms", html).then(() => setTimeout(() => (frm.__bd_terms_built = plain(frm.doc.terms)), 300));
 			});
 		};
-		if (edited) {
-			frappe.confirm(__("You changed the terms text by hand. Rebuild it from the selected templates (your changes are replaced)?"), apply);
-		} else apply();
+		// no Yes/No box (client, 28 Nov): picking templates always rebuilds the text. The editor reformats the built text
+		// (e.g. "1. ..." into a list), so "edited" can be true without a hand edit; it only adds a note.
+		apply();
+		if (edited) frappe.show_alert({ message: __("Terms and Conditions rebuilt from the selected templates"), indicator: "blue" });
 	}
 	frappe.ui.form.on("Request for Quotation", {
 		setup(frm) {
