@@ -21,10 +21,68 @@
 			const add = frm.add_custom_button;
 			frm.add_custom_button = function (label, click, group) {
 				if (group === __("Tools") && frm.doc.docstatus === 0 && label !== __("Get Suppliers")) return $();
+				if (group === __("Get Items From") && label === __("Possible Supplier")) {
+					arguments[1] = () => possible_suppliers(frm); // several suppliers instead of ERPNext's one
+				}
 				return add.apply(this, arguments);
 			};
 		},
 	});
+
+	// Get Items From > Possible Supplier with several suppliers: the open requisition lines whose items any of them
+	// supply (ERPNext's mapper, run once per supplier; enhancements.items_from_possible_suppliers drops repeats)
+	function possible_suppliers(frm) {
+		const d = new frappe.ui.Dialog({
+			title: __("Select Possible Suppliers"),
+			fields: [
+				{
+					fieldname: "suppliers", fieldtype: "MultiSelectList", label: __("Suppliers"), reqd: 1,
+					get_data: (txt) => frappe.db.get_link_options("Supplier", txt, { disabled: 0 }),
+					description: __("Gets the items of open purchase requisitions that these suppliers supply"),
+				},
+				{ fieldname: "add_suppliers", fieldtype: "Check", label: __("Also add them to the Suppliers table"), default: 1 },
+			],
+			primary_action_label: __("Get Items"),
+			primary_action(v) {
+				const sups = v.suppliers || [];
+				if (!sups.length) return;
+				d.hide();
+				frm.doc.items = (frm.doc.items || []).filter((r) => r.item_code); // drop the empty starter row
+				const before = frm.doc.items.length;
+				frappe.call({
+					type: "POST",
+					method: "frappe.model.mapper.map_docs",
+					args: {
+						method: "bigdaddy_hospitality.procurement.enhancements.items_from_possible_suppliers",
+						source_names: sups,
+						target_doc: frm.doc,
+					},
+					freeze: true,
+					freeze_message: __("Getting items ..."),
+				}).then((r) => {
+					if (!r.message) return;
+					frappe.model.sync(r.message);
+					if (v.add_suppliers) {
+						frm.doc.suppliers = (frm.doc.suppliers || []).filter((s) => s.supplier);
+						const have = new Set(frm.doc.suppliers.map((s) => s.supplier));
+						sups.filter((s) => !have.has(s)).forEach((s) => {
+							const row = frm.add_child("suppliers", { supplier: s });
+							frm.script_manager.trigger("supplier", row.doctype, row.name);
+						});
+					}
+					frm.dirty();
+					frm.refresh();
+					const added = (frm.doc.items || []).length - before;
+					frappe.show_alert({
+						message: added > 0 ? __("{0} item lines added", [added])
+							: __("No open requisition lines for the selected suppliers' items"),
+						indicator: added > 0 ? "green" : "orange",
+					});
+				});
+			},
+		});
+		d.show();
+	}
 	frappe.ui.form.on("Request for Quotation", {
 		setup(frm) {
 			if (!on()) return;

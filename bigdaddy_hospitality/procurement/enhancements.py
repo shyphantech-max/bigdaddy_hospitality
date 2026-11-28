@@ -1344,3 +1344,30 @@ def assignment_context(users: str | list | None = None) -> dict:
 		"phone"], as_dict=True) if frappe.get_meta("User").has_field("bd_designation") else frappe.db.get_value(
 		"User", frappe.session.user, ["full_name", "email", "mobile_no", "phone"], as_dict=True)
 	return {"names": names, "me": me or {}}
+
+
+@frappe.whitelist()
+def items_from_possible_suppliers(source_name: str, target_doc=None):
+	"""RFQ Get Items From > Possible Supplier, for several suppliers (client, 28 Nov). Frappe's map_docs calls this once
+	per supplier on the same RFQ: ERPNext's own mapper (open purchase requisition lines whose item the supplier
+	supplies), then a requisition line already on the RFQ is not added again (two suppliers of one item)."""
+	import json
+
+	from erpnext.buying.doctype.request_for_quotation.request_for_quotation import (
+		get_item_from_material_requests_based_on_supplier,
+	)
+	from frappe.model.document import Document
+
+	doc = get_item_from_material_requests_based_on_supplier(source_name, target_doc)
+	if not isinstance(doc, Document):  # no requisition lines for this supplier: the RFQ comes back unchanged
+		doc = frappe.get_doc(json.loads(doc) if isinstance(doc, str) else doc)
+	seen, keep = set(), []
+	for row in doc.get("items") or []:
+		key = row.get("material_request_item")
+		if key:  # lines typed in by hand have no requisition line and are always kept
+			if key in seen:
+				continue
+			seen.add(key)
+		keep.append(row)
+	doc.set("items", keep)
+	return doc
