@@ -169,7 +169,21 @@
 		draw(c);
 	}
 	// To changed while the template text is untouched: render it again for the supplier now addressed
+	function follow_bcc(c) {
+		const f = c.dialog.fields_dict.bcc;
+		if (!f || f.__bd_follow) return;
+		f.__bd_follow = true;
+		const prev = f.df.onchange;
+		f.df.onchange = function () {
+			if (prev) prev.apply(this, arguments);
+			if (c.__bd_picking || !c.__bd_bulk) return;
+			const t = bulk_targets(c);
+			set_bulk(c, t);
+			if (!t) c.$composer && c.$composer.find(".bd-sup-sel").val("");
+		};
+	}
 	function follow_recipients(c) {
+		follow_bcc(c);
 		const f = c.dialog.fields_dict.recipients;
 		if (!f || f.__bd_follow) return;
 		f.__bd_follow = true;
@@ -177,11 +191,11 @@
 		f.df.onchange = function () {
 			if (prev) prev.apply(this, arguments);
 			if (c.__bd_picking) return;
-			if (c.__bd_bulk) { // To edited: still one e-mail per supplier, to their addresses left in To
-				const t = bulk_targets(c);
-				if (t) return set_bulk(c, t);
-				set_bulk(c, null); // an address that is no supplier's, or To emptied: a normal e-mail again
+			if (c.__bd_bulk && emails_in(c, "recipients").length) { // an address in To: one ordinary e-mail, suppliers in BCC
+				set_bulk(c, null);
 				c.$composer && c.$composer.find(".bd-sup-sel").val("");
+				frappe.show_alert({ message: __("One e-mail to To, with the suppliers in BCC (not personalised)"), indicator: "blue" });
+				return;
 			}
 			// typed another address: the picked supplier no longer applies unless the address is still one of theirs
 			const to = String(c.dialog.get_value("recipients") || "").toLowerCase();
@@ -218,15 +232,19 @@
  color:var(--text-color);font-size:var(--text-sm);padding:0 10px}
 .bd-sup-row .bd-sup-n{flex:none;color:var(--text-muted);font-size:var(--text-xs)}`, "bd-supplier-picker");
 	// "All suppliers": Send gives each supplier their own e-mail (to their address only), rendered for them
-	// per supplier, their addresses that are in To; null when To holds an address of nobody on the RFQ
+	const emails_in = (c, field) => [].concat(c.dialog.get_value(field) || []).flatMap((x) => String(x).split(","))
+		.map((x) => x.trim()).filter(Boolean);
+	// "All suppliers": per supplier, their addresses that are in BCC (other BCC addresses get a copy of each)
 	function bulk_targets(c) {
 		const list = c.__bd_list || [];
-		const to = [].concat(c.dialog.get_value("recipients") || []).flatMap((x) => String(x).split(",")).map((x) => x.trim().toLowerCase()).filter(Boolean);
-		const known = new Set(list.flatMap((s) => s.emails.map((e) => e.email.toLowerCase())));
-		if (!to.length || to.some((x) => !known.has(x))) return null;
+		const bcc = emails_in(c, "bcc").map((x) => x.toLowerCase());
 		const t = list.map((s) => ({ supplier: s.supplier, supplier_name: s.supplier_name,
-			emails: s.emails.map((e) => e.email).filter((e) => to.includes(e.toLowerCase())) })).filter((s) => s.emails.length);
+			emails: s.emails.map((e) => e.email).filter((e) => bcc.includes(e.toLowerCase())) })).filter((s) => s.emails.length);
 		return t.length ? t : null;
+	}
+	function bulk_extra_bcc(c) {
+		const known = new Set((c.__bd_list || []).flatMap((s) => s.emails.map((e) => e.email.toLowerCase())));
+		return emails_in(c, "bcc").filter((x) => !known.has(x.toLowerCase()));
 	}
 	function set_bulk(c, targets) {
 		c.__bd_bulk = targets && targets.length ? targets : null;
@@ -260,7 +278,7 @@
 				}
 				try {
 					await frappe.xcall("frappe.core.doctype.communication.email.make", {
-						recipients: x.emails.join(", "), cc: v.cc, bcc: v.bcc, subject, content, doctype: c.doc.doctype, name: c.doc.name,
+						recipients: x.emails.join(", "), cc: v.cc, bcc: bulk_extra_bcc(c).join(", "), subject, content, doctype: c.doc.doctype, name: c.doc.name,
 						send_email: 1, print_format: v.attach_document_print ? print_format || "" : null, sender: v.sender,
 						sender_full_name: v.sender ? frappe.user.full_name() : undefined, email_template: v.email_template,
 						attachments: atts, read_receipt: v.send_read_receipt, print_letterhead: letterhead ? c.is_print_letterhead_checked() : 0,
@@ -327,9 +345,12 @@
 			if (opt.value === "__all__") {
 				c.__bd_picking = true;
 				c.__bd_supplier = null;
-				// every address of every supplier, one chip each (an array replaces To; text would be added to it)
+				// every address of every supplier in BCC, one chip each (an array replaces the field; text adds to it)
 				const all = [...new Map(list.flatMap((s) => s.emails).map((e) => [e.email.toLowerCase(), e.email])).values()];
-				await c.dialog.fields_dict.recipients.set_value(all);
+				await c.dialog.fields_dict.recipients.set_value([]);
+				await c.dialog.fields_dict.bcc.set_value(all);
+				c.$composer.find(".email-composer-bcc-row").removeClass("hidden");
+				c.$composer.find('.email-composer-toggle[data-target="bcc"]').attr("aria-pressed", "true");
 				c.__bd_picking = false;
 				set_bulk(c, bulk_targets(c));
 				return rerender(c);
