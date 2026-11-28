@@ -1343,6 +1343,8 @@ def setup_supplier_templates() -> list[str]:
 			frappe.get_doc({"doctype": "Email Template", "name": name, **values}).insert(ignore_permissions=True)
 		made.append(name)
 	_ps("Request for Quotation", "email_template", "default", RFQ_TEMPLATE, "Text")
+	# New Email on an RFQ starts from the same template as the e-mail preview (bd_composer.js applies it at once)
+	_ps("Request for Quotation", None, "default_email_template", RFQ_TEMPLATE, "Data")
 	_ps("Request for Quotation", "send_document_print", "default", "1", "Text")
 	return made
 

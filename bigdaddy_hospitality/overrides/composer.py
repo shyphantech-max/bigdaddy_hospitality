@@ -21,7 +21,8 @@ def composer_signature(sender_email: str | None = None) -> dict:
 
 
 @frappe.whitelist()
-def get_email_template(template_name: str, doc: str | dict, sender: str | None = None) -> dict:
+def get_email_template(template_name: str, doc: str | dict, sender: str | None = None,
+		recipients: str | list | None = None) -> dict:
 	"""'Use template' in the composer. Frappe renders a template with the form's fields only, so the BD templates,
 	written like Notifications ({{ doc.name }}, doc.get_formatted(...)), failed with "'doc' is undefined". Same as
 	Frappe's method, plus `doc`: the document itself, built from the form (unsaved edits included)."""
@@ -38,6 +39,12 @@ def get_email_template(template_name: str, doc: str | dict, sender: str | None =
 	if data.get("doctype") == "Request for Quotation":
 		# the supplier e-mail template expects what ERPNext adds per supplier when it sends the RFQ itself
 		sups = [s for s in (data.get("suppliers") or []) if s.get("supplier")]
+		# several suppliers: the one whose e-mail is in To (bd_composer.js re-renders when the recipients change)
+		to = recipients if isinstance(recipients, list) else [x for x in (recipients or "").replace(";", ",").split(",")]
+		to = {x.strip().lower() for x in to if x and x.strip()}
+		if len(sups) > 1 and to:
+			hit = [s for s in sups if (s.get("email_id") or "").strip().lower() in to]
+			sups = hit if len({s.get("supplier") for s in hit}) == 1 else sups
 		one = (sups[0].get("supplier_name") or sups[0].get("supplier")) if len(sups) == 1 else None
 		context.setdefault("supplier", sups[0].get("supplier") if len(sups) == 1 else "")
 		context.setdefault("supplier_name", one or frappe._("Supplier"))  # several suppliers: edit before sending
