@@ -565,12 +565,15 @@ def home_tasks():
 		assigned_docs = {t.reference_name for t in open_team if t.reference_type == "Material Request"}
 		pr_filters = {"docstatus": 1, "material_request_type": ["in", ["Purchase", "Manufacture"]],
 			"status": ["in", ["Pending", "Partially Ordered"]]}
-		if frappe.get_meta("Material Request").has_field("bd_register_no"):
-			pr_filters["bd_register_no"] = ["is", "not set"]  # migrated history: already handled by the register's buyers
 		approved = frappe.get_list("Material Request", filters=pr_filters, fields=["name", "title", "schedule_date", "company", "bd_priority"],
-			order_by="schedule_date asc", limit=200)
-		migrated = set(frappe.get_all("BD Control Tower PR", filters={"import_batch": ["not in", ["", "ERP"]], "material_request": ["is", "set"]},
-			pluck="material_request", distinct=True)) if frappe.db.exists("DocType", "BD Control Tower PR") else set()
+			order_by="schedule_date asc", limit=300)
+		# migrated history (the Control Tower workbook): only requisitions whose register lines are all received stay out of
+		# the queue; those with lines still pending need a buyer like any other (client, 1 Dec 2026)
+		migrated = set()
+		if frappe.db.exists("DocType", "BD Control Tower PR"):
+			hist = {"import_batch": ["not in", ["", "ERP"]], "material_request": ["is", "set"]}
+			migrated = set(frappe.get_all("BD Control Tower PR", filters=hist, pluck="material_request", distinct=True)) - set(
+				frappe.get_all("BD Control Tower PR", filters=dict(hist, line_status=["!=", "Received"]), pluck="material_request", distinct=True))
 		unassigned = [r for r in approved if r.name not in assigned_docs and r.name not in migrated]
 		by_doc = {}
 		for t in open_team:

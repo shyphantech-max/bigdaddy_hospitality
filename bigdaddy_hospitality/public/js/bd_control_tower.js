@@ -163,6 +163,7 @@
 					${this.kpi("file-check", __("Vendor contracts"), esc(c.total || 0), esc(c.expiring ? __("{0} active · {1} expiring · {2} expired", [c.active || 0, c.expiring, c.expired || 0]) : __("{0} active · {1} expired", [c.active || 0, c.expired || 0]))
 						+ (c.group ? "<br>" + esc(__("Group list: {0} ({1} in use)", [c.group, c.group_in_use])) : ""), { route: ["List", "BD Vendor Contract"], filters: { scope: "Unit" } }, c.expired ? "warn" : "")}
 				</div>
+				${this.suppliers_more(d)}
 				${this.panel(__("Supplier scorecard"), __("Top suppliers by PO value. Click a row to open the supplier."), "", rows ? `<div class="bd-ct-tablewrap"><table class="bd-ct-table">
 					<thead><tr><th>${__("Supplier")}</th><th class="r">${__("POs")}</th><th class="r">${__("PO value")}</th><th>${__("Share")}</th>
 						<th class="r">${__("On time")}</th><th class="r">${__("Avg landing")}</th><th class="r">${__("Overdue")}</th><th class="r">${__("Outstanding")}</th></tr></thead>
@@ -229,6 +230,177 @@
 				<ul class="bd-ct-legend">${data.map((x) => `<li><span class="sw" style="background:${x.color}"></span>
 				<span class="lb" title="${esc(x.label)}">${esc(x.label)}</span><span class="vl">${esc(fmt(x.value))}</span><span class="pc">${Math.round((x.value * 100) / total)}%</span></li>`).join("")}</ul></div>`;
 		}
+		compact(v) {
+			const a = Math.abs(v || 0), sym = (this.cur || "INR") === "INR" ? "₹" : "";
+			if ((this.cur || "INR") !== "INR") return this.money(v, true);
+			if (a >= 1e7) return `${sym}${(v / 1e7).toFixed(2).replace(/\.?0+$/, "")} Cr`;
+			if (a >= 1e5) return `${sym}${(v / 1e5).toFixed(1).replace(/\.0$/, "")} L`;
+			if (a >= 1e3) return `${sym}${(v / 1e3).toFixed(1).replace(/\.0$/, "")}k`;
+			return `${sym}${Math.round(v || 0)}`;
+		}
+		columns(key, data, o = {}) {
+			const el = this.$w.find(`[data-col="${key}"]`)[0];
+			if (!el) return;
+			const val = (x) => (o.money ? x.value : x.count) || 0;
+			if (!data.length || !data.some((x) => val(x))) { el.innerHTML = `<div class="bd-empty">${__("Nothing to show for this period")}</div>`; return; }
+			const max = Math.max(...data.map(val)) || 1;
+			const fmt = (x) => (o.money ? this.compact(val(x)) : String(val(x)));
+			el.innerHTML = `<div class="bd-ct-cols" style="grid-template-columns: repeat(${data.length}, minmax(0, 1fr))">${data.map((x) => {
+				const h = val(x) ? Math.max(3, (100 * val(x)) / max) : 0;
+				const tip = `${x.label}: ${o.money ? this.money(val(x)) : val(x)}${o.money && x.count != null ? " · " + pos_n(x.count) : ""}${x.share != null ? " · " + x.share + "% " + __("of value") : ""}`;
+				return `<div class="k-col" title="${esc(tip)}"><div class="k-val">${val(x) ? esc(fmt(x)) : ""}</div>
+					<div class="k-trk"><span class="k-bar ${x.tone || o.tone || ""}" style="height:${h}%"></span></div>
+					<div class="k-lbl">${esc(x.label)}</div>${o.sub ? `<div class="k-sub">${esc(o.sub(x))}</div>` : ""}</div>`;
+			}).join("")}</div>`;
+		}
+		area(key, w) {
+			const el = this.$w.find(`[data-ch="${key}"]`)[0];
+			if (!el) return;
+			if (!w.some((x) => x.value)) { el.innerHTML = `<div class="bd-empty">${__("Nothing to show for this period")}</div>`; return; }
+			const max = Math.max(...w.map((x) => x.value)) * 1.1 || 1, n = w.length;
+			const X = (i) => ((i + 0.5) * 100) / n, Y = (v) => 100 - (v * 100) / max;
+			const pts = w.map((x, i) => `${X(i).toFixed(2)},${Y(x.value).toFixed(2)}`).join(" ");
+			const cols = `grid-template-columns: repeat(${n}, minmax(0, 1fr))`;
+			el.innerHTML = `<div class="bd-ct-area"><div class="plot"><span class="ymax">${esc(this.money(max / 1.1, true))}</span>
+				<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon class="ar" points="${X(0).toFixed(2)},100 ${pts} ${X(n - 1).toFixed(2)},100"></polygon>
+					<polyline class="ln" points="${pts}"></polyline></svg>
+				<div class="hits" style="${cols}">${w.map((x) => `<div class="hit"><span class="dot" style="top:${Y(x.value).toFixed(2)}%"></span>
+					<span class="tip" style="bottom:calc(${(100 - Y(x.value)).toFixed(2)}% + 10px)">${esc(__("Week of {0}", [x.label]))}: ${esc(this.money(x.value, true))} · ${esc(pos_n(x.count))}</span></div>`).join("")}</div></div>
+				<div class="xl" style="${cols}">${w.map((x, i) => `<span>${i % 2 === 0 || n <= 8 ? esc(x.label) : ""}</span>`).join("")}</div></div>`;
+		}
+		coverage(rows) {
+			if (!rows.length) return `<div class="bd-empty">${__("No delivered orders yet")}</div>`;
+			return `<div class="bd-ct-cov">${rows.map((x) => {
+				const tone = x.pct >= 85 ? "good" : x.pct >= 60 ? "warn" : "crit";
+				return `<div class="rw" title="${esc(`${x.label}: ${this.money(x.billed)} billed of ${this.money(x.delivered)} delivered`)}"><div class="l">${esc(x.label)}</div>
+					<div class="t"><span class="${tone}" style="width:${Math.max(1.5, x.pct)}%"></span></div><div class="p ${tone}">${x.pct}%</div>
+					<div class="s">${esc(__("{0} of {1} delivered POs unbilled · {2} delivered", [x.unbilled_pos, x.pos, this.money(x.delivered, true)]))}</div></div>`;
+			}).join("")}</div>`;
+		}
+		actions_more(d) {
+			const ac = d.actions || {};
+			const ago = (n) => (n == null ? "" : n === 0 ? __("today") : n === 1 ? __("1 day") : __("{0} days", [n]));
+			const appr = this.list(ac.approvals || [], (r) => r.vendor_name || r.po_no, (r) => [r.po_no, this.money(r.po_amount), r.buyer_manager].filter(Boolean).join(" · "),
+				(r) => `<span class="bd-badge ${r.days > 7 ? "red" : r.days > 2 ? "orange" : "grey"}">${esc(ago(r.days))}</span>`, __("Nothing waiting for approval"));
+			const fol = this.list(d.followups || [], (r) => r.vendor_name || r.po_no, (r) => [r.po_no, r.buyer_manager].filter(Boolean).join(" · "),
+				(r) => `<span class="bd-badge orange">${esc(frappe.datetime.str_to_user(r.next_followup_date))}</span>`, __("No follow-ups due"));
+			const urg = (ac.urgent || []).length ? `<ul class="bd-rows">${ac.urgent.map((u) => `<li><a href="${u.material_request ? "/desk/material-request/" + encodeURIComponent(u.material_request) : "/desk/bd-control-tower-pr/" + encodeURIComponent(u.name)}">
+				<span class="bd-row-main"><span class="bd-row-title">${esc(u.item_name || u.pr_no)}</span><div class="bd-row-sub">${esc([u.material_request || u.pr_no, `${u.pending_qty || 0} ${u.uom || ""}`.trim(), u.department].filter(Boolean).join(" · "))}</div></span>
+				<span class="bd-badge ${u.days > 14 ? "red" : "orange"}">${esc(ago(u.days))}</span></a></li>`).join("")}</ul>`
+				: `<div class="bd-empty"><b>${__("All clear")}</b>${__("No urgent lines waiting.")}</div>`;
+			return `<div class="bd-ct-sec" data-pane="action">
+				<div class="bd-ct-three">
+					${this.panel(__("Waiting for approval"), __("{0} POs · {1}, oldest first", [ac.approvals_count || 0, this.money(ac.approvals_value || 0, true)]), "", appr)}
+					${this.panel(__("Follow-ups due"), __("Supplier follow-ups due today or earlier"), "", fol)}
+					${this.panel(__("Urgent requisition lines"), __("Marked urgent, not yet received, oldest first"), "", urg)}
+				</div>
+			</div>`;
+		}
+		analytics_top(d) {
+			const a = (d.analytics || {}).stats || {}, w = (d.analytics || {}).weekly || [];
+			const last4 = w.slice(-5, -1).reduce((t, x) => t + x.value, 0) / 4;
+			const big = a.max_ref ? { route: a.max_is_po ? ["Form", "Purchase Order", a.max_ref] : ["Form", "BD Control Tower PO", a.max_ref] } : null;
+			return `<div class="bd-ct-sec" data-pane="analytics">
+				<div class="bd-kpis">
+					${this.kpi("calculator", __("Average PO"), esc(this.money(a.avg || 0, true)), __("Median {0} · {1}", [this.money(a.median || 0, true), pos_n(a.count || 0)]))}
+					${this.kpi("trophy", __("Largest PO"), esc(this.money(a.max || 0, true)), a.max_vendor || "", big)}
+					${this.kpi("chart-pie", __("Top 20% of orders"), esc(a.top20_share == null ? "–" : a.top20_share + "%"), __("of PO value, in {0}", [pos_n(a.top20_n || 0)]), null, a.top20_share > 80 ? "warn" : "")}
+					${this.kpi("trending-up", __("Weekly run-rate"), esc(this.money(last4 || 0, true)), __("Average of the last 4 full weeks"))}
+					${this.kpi("timer", __("Requisition to landing"), esc(this.days_txt(a.lead_avg)), __("Average, PR raised to goods landed"))}
+				</div>
+			</div>`;
+		}
+		analytics_more(d) {
+			const h = (d.analytics || {}).heat || {};
+			const heat = (h.rows || []).length ? `<div class="bd-ct-tablewrap"><table class="bd-ct-heat"><thead><tr><th></th>${h.cols.map((c, i) =>
+				`<th title="${esc(h.cols_full[i])}">${esc(c)}</th>`).join("")}<th class="tot">${__("Total")}</th></tr></thead><tbody>${h.rows.map((r, i) => {
+					const vals = h.values[i], tot = vals.reduce((a, v) => a + v, 0);
+					return `<tr><th class="rh" title="${esc(r)}">${esc(r)}</th>${vals.map((v, j) => {
+						const pct = h.max ? Math.round((v * 100) / h.max) : 0;
+						const bg = v ? `background: color-mix(in srgb, #452f78 ${Math.max(8, pct)}%, var(--bd-card)); color: ${pct > 50 ? "#fff" : "var(--bd-text)"};` : "";
+						return `<td style="${bg}" title="${esc(`${r} · ${h.cols_full[j]}: ${this.money(v)}`)}">${v ? esc(this.money(v, true)) : "–"}</td>`;
+					}).join("")}<td class="tot">${esc(this.money(tot, true))}</td></tr>`;
+				}).join("")}</tbody></table></div>` : `<div class="bd-empty">${__("Nothing to show for this period")}</div>`;
+			return `<div class="bd-ct-sec" data-pane="analytics">
+				<div class="bd-ct-two bd-ct-mt">
+					${this.panel(__("Weekly PO value"), __("Last 12 weeks, by PO date"), "", `<div class="bd-chart" data-ch="weekly"></div>`)}
+					${this.panel(__("Order size mix"), __("Number of POs by order value · share of total value below"), "", `<div data-col="sizes"></div>`)}
+				</div>
+				<div class="bd-ct-two bd-ct-mt">
+					${this.panel(__("PR → PO lead time"), __("How many orders took how long to raise"), "", `<div data-col="tats"></div>`)}
+					${this.panel(__("Buyer workload"), __("Open and completed orders per buyer"), "", `<div data-st="load"></div>`)}
+				</div>
+				${this.panel(__("Spend map: category × company"), __("PO value per purchase category and company. Darker means more spend."), "", heat, "bd-ct-mt")}
+			</div>`;
+		}
+		suppliers_more(d) {
+			const abc = (d.analytics || {}).abc || [], sx = d.suppliers_x || {};
+			const tone = { A: "#452f78", B: "#8a7cb5", C: "#cfc8e6" };
+			const tiles = abc.map((x) => `<div class="bd-ct-abc-t"><span class="k" style="background:${tone[x.cls]};${x.cls === "C" ? "color:#452f78" : ""}">${x.cls}</span>
+				<div><div class="v">${esc(__("{0} suppliers", [x.suppliers]))}</div><div class="s">${esc(__("{0}% of spend · {1}", [x.share, this.money(x.value, true)]))}</div>
+				<div class="nm" title="${esc(x.names.join(", "))}">${esc(x.names.slice(0, 3).join(", "))}${x.suppliers > 3 ? "…" : ""}</div></div></div>`).join("");
+			const bar = `<div class="bd-ct-abc-bar">${abc.map((x) => `<span style="width:${x.share}%;background:${tone[x.cls]}" title="${esc(`${x.cls}: ${x.share}%`)}"></span>`).join("")}</div>`;
+			return `<div class="bd-ct-two bd-ct-mt">
+					${this.panel(__("Supplier ABC (80/20)"), __("A: the suppliers that make 80% of spend. B: the next 15%. C: the rest."), "", `${bar}<div class="bd-ct-abc">${tiles}</div>`)}
+					${this.panel(__("Delivery performance"), __("Every order, by delivery against its expected date"), "", `<div class="bd-ct-donut" data-dn="dperf"></div>`)}
+				</div>
+				<div class="bd-ct-two bd-ct-mt">
+					${this.panel(__("Supplier base"), __("{0} repeat suppliers carry {1}% of spend", [sx.repeat || 0, sx.repeat_value_share == null ? 0 : sx.repeat_value_share]), "", `<div class="bd-ct-donut" data-dn="base"></div>`)}
+					${this.panel(__("Spend under contract"), __("Share of PO value placed with suppliers that hold a live vendor contract"), "", `<div class="bd-ct-big">
+						<div class="n ${sx.contract_share ? "" : "warn"}">${esc((sx.contract_share || 0) + "%")}</div>
+						<div class="t">${sx.contract_share ? esc(__("{0} with {1} contracted suppliers", [this.money(sx.contract_value, true), sx.contract_suppliers])) :
+							esc(__("None of the suppliers ordered from in this view has a live vendor contract. Contracted suppliers: {0}.", [(d.contracts || {}).active || 0]))}</div>
+						<a class="bd-link" href="/desk/bd-vendor-contract">${esc(__("Open vendor contracts"))} &rarr;</a></div>`)}
+				</div>`;
+		}
+		payments_more_top(d) {
+			return `<div class="bd-ct-two bd-ct-mt">
+					${this.panel(__("Due week by week"), __("Outstanding by the week it falls due; overdue first"), "", `<div data-col="weeks"></div>`)}
+					${this.panel(__("Outstanding by company"), __("What each company owes"), "", `<div class="bd-ct-donut" data-dn="owe_co"></div>`)}
+				</div>`;
+		}
+		payments_more_bottom(d) {
+			const p = d.payments_x || {};
+			const age = p.avg_age == null ? __("No unpaid bills with a date") : __("Unpaid bills are {0} old on average; the oldest is {1} ({2})", [this.days_txt(p.avg_age), this.days_txt(p.oldest_days), p.oldest_vendor || ""]);
+			return `<div class="bd-ct-two bd-ct-mt">
+					${this.panel(__("Overdue by supplier"), age, "", `<div data-ch="od_sup"></div>`)}
+					${this.panel(__("Payment health"), __("Billed money: paid, not yet due and overdue"), "", `<div class="bd-ct-donut" data-dn="bills2"></div>`)}
+				</div>`;
+		}
+		draw_more(d) {
+			const an = d.analytics || {}, sx = d.suppliers_x || {}, px = d.payments_x || {}, b = (d.overview || {}).bills || {};
+			this.area("weekly", an.weekly || []);
+			const ax = d.advance_x || {}, sp = ax.split || {};
+			this.donut("adv_split", [{ label: __("Adjusted against bills"), value: Math.round(sp.adjusted || 0), color: "#008a17" },
+				{ label: __("Goods in, bill pending"), value: Math.round(sp.awaiting_bill || 0), color: "#f2a600" },
+				{ label: __("Goods not received yet"), value: Math.round(sp.awaiting_goods || 0), color: "#ec4647" }].filter((x) => x.value), (v) => this.money(v, true));
+			this.columns("adv_co", ax.by_company || [], { money: true });
+			this.columns("sizes", an.sizes || [], { sub: (x) => `${x.share}%` });
+			this.columns("tats", (an.tats || []).map((x, i) => Object.assign({ tone: i >= 4 ? "crit" : i >= 3 ? "warn" : "" }, x)));
+			this.columns("weeks", px.weeks || [], { money: true });
+			// buyer workload: open vs completed, stacked
+			const st = this.$w.find('[data-st="load"]')[0];
+			if (st) {
+				const rows = (d.buyers_perf || []).filter((x) => x.pos).slice(0, 10);
+				const max = Math.max(1, ...rows.map((x) => x.pos));
+				st.innerHTML = rows.length ? `<div class="bd-ct-key"><span><i style="background:#f47230"></i>${__("Open")}</span><span><i style="background:#257de0"></i>${__("Completed")}</span></div>
+					<div class="bd-ct-bars">${rows.map((x) => { const done = x.pos - x.open;
+						return `<div class="br" title="${esc(`${x.buyer}: ${x.open} ${__("open")}, ${done} ${__("completed")}`)}"><div class="l">${esc(x.buyer)}</div>
+						<div class="t bd-ct-stack" style="background:transparent">${x.open ? `<span style="width:${(x.open * 100) / max}%;background:#f47230"></span>` : ""}${done ? `<span style="width:${(done * 100) / max}%;background:#257de0"></span>` : ""}</div>
+						<div class="v">${x.open} / ${x.pos}</div></div>`; }).join("")}</div>` : `<div class="bd-empty">${__("No orders in this view")}</div>`;
+			}
+			const m = sx.delivery_mix || {};
+			this.donut("dperf", [{ label: __("On time"), value: m.on_time || 0, color: "#008a17" }, { label: __("Delivered late"), value: m.late || 0, color: "#f2a600" },
+				{ label: __("Overdue, not delivered"), value: m.overdue || 0, color: "#ec4647" }, { label: __("On track"), value: m.on_track || 0, color: "#257de0" },
+				{ label: __("No dates to measure"), value: m.no_date || 0, color: "#9aa5b1" }].filter((x) => x.value), (v) => pos_n(v));
+			this.donut("base", [{ label: __("Repeat suppliers (2+ POs)"), value: sx.repeat || 0, color: "#257de0" },
+				{ label: __("One-off suppliers"), value: sx.one_off || 0, color: "#f47230" }].filter((x) => x.value), (v) => (v === 1 ? __("1 supplier") : __("{0} suppliers", [v])));
+			const CAT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
+			this.donut("owe_co", (px.by_company || []).map((x, i) => ({ label: x.label, value: Math.round(x.value), color: CAT[i % CAT.length] })), (v) => this.money(v, true));
+			this.bars("od_sup", px.overdue_by_supplier || [], { money: true, tone: () => "crit" });
+			this.donut("bills2", [{ label: __("Paid"), value: Math.round(b.paid || 0), color: "#008a17" }, { label: __("Not yet due"), value: Math.round(b.not_due || 0), color: "#257de0" },
+				{ label: __("Overdue"), value: Math.round(b.overdue || 0), color: "#ec4647" }].filter((x) => x.value), (v) => this.money(v, true));
+		}
 		days_txt(v) {
 			return v == null ? "–" : v === 1 ? __("1 day") : __("{0} days", [v]);
 		}
@@ -284,6 +456,10 @@
 					${this.kpi("file-text", __("Orders on advance terms"), esc(a.terms_pos || 0), __("{0} PO value", [this.money(a.terms_value || 0, true)]), reg({ payment_terms: ["like", "%advance%"] }))}
 				</div>
 				<div class="bd-ct-two bd-ct-mt">
+					${this.panel(__("Where the advance stands"), __("Every rupee paid in advance, by what has happened since"), this.money(a.total || 0, true), `<div class="bd-ct-donut" data-dn="adv_split"></div>`)}
+					${this.panel(__("Advance by company"), __("Advance paid per group company"), "", `<div data-col="adv_co"></div>`)}
+				</div>
+				<div class="bd-ct-two bd-ct-mt">
 					${this.panel(__("Advance at risk"), __("Advance paid, goods not received. Most overdue first."), this.money(a.exposed || 0, true), this.list(a.risk || [], (r) => r.vendor_name || r.po_no,
 						(r) => [r.po_no, __("advance {0} of {1}", [this.money(r.advance_paid), this.money(r.po_amount)])].join(" · "), due, __("No advance waiting on goods")))}
 					${this.panel(__("Advances by supplier"), __("Who holds our money"), "", `<div data-ch="adv_sup"></div>`)}
@@ -296,6 +472,7 @@
 						() => `<span class="bd-badge orange">${__("No bill")}</span>`, __("Every delivered order is billed")))}
 					${this.panel(__("Payment terms mix"), __("PO value by payment terms. Advance terms in orange."), "", `<div data-ch="terms"></div>`)}
 				</div>
+				${this.panel(__("Billing coverage by company"), __("Delivered value that has a bill booked against it"), "", this.coverage(d.billing_by_company || []), "bd-ct-mt")}
 			</div>`;
 		}
 		payments_html(d, k, reg, rep) {
@@ -315,6 +492,7 @@
 					${this.kpi("shield-alert", __("MSME dues > {0} days", [m.limit || 45]), esc(this.money(m.late_amount || 0, true)), !m.suppliers ? __("No MSME suppliers marked") : m.bills ? __("{0} of {1} to MSME suppliers", [m.late || 0, bills(m.bills)]) : __("Nothing owed to MSME suppliers"), { route: ["List", "Supplier"], filters: { bd_msme_no: ["is", "set"] } }, m.late ? "crit" : "good")}
 					${this.kpi("calendar-x", __("No due date"), esc(this.money(b(6).value, true)), b(6).count ? __("{0}: set the payment terms", [bills(b(6).count)]) : __("Every bill has a due date"), reg({ outstanding_amount: [">", 0], payment_due_date: ["is", "not set"] }), b(6).count ? "warn" : "")}
 				</div>
+				${this.payments_more_top(d)}
 				<div class="bd-ct-two bd-ct-mt">
 					${this.panel(__("Cash-out forecast"), __("Outstanding by when it falls due"), this.money(k.outstanding, true), `<div data-ch="cash"></div>`)}
 					${this.panel(__("Outstanding by ageing"), __("Days past the payment due date"), this.money(k.outstanding, true), `<div data-ch="ageing"></div>`)}
@@ -323,6 +501,7 @@
 					${this.panel(__("Outstanding by supplier"), __("Who we owe the most"), "", `<div data-ch="owed"></div>`)}
 					${this.panel(__("MSME suppliers past {0} days", [m.limit || 45]), __("MSMED Act: pay MSME suppliers within 45 days"), "", msme_rows)}
 				</div>
+				${this.payments_more_bottom(d)}
 			</div>`;
 		}
 
@@ -383,6 +562,7 @@
 				${cur_strip}
 				${this.pipeline(d.pipeline || [])}
 				</div>
+				${this.analytics_top(d)}
 				<div class="bd-body" data-pane="analytics action">
 					<div class="bd-col bd-left">
 						${this.panel(__("PO value by month"), this.mom_text(d.mom), this.money(k.total_amount), `<div class="bd-chart" data-ch="monthly"></div>`)}
@@ -420,6 +600,8 @@
 							__("No open invoices")), "bd-recent")}
 					</div>
 				</div>
+				${this.actions_more(d)}
+				${this.analytics_more(d)}
 				${this.team_html(d)}
 				${this.suppliers_html(d, reg)}
 				${this.payments_html(d, k, reg, rep)}
@@ -438,6 +620,7 @@
 			this.bars("status", d.status, { unit: __("POs") });
 			this.bars("ageing", d.ageing, { money: true, tone: (_x, i) => (i === 0 ? "calm" : i >= 3 ? "crit" : "warn") });
 			this.draw_overview(d);
+			this.draw_more(d);
 			this.bars("companies", d.companies || [], { money: true });
 			this.bars("departments", d.departments || [], { money: true });
 			this.bars("suppliers_top", d.suppliers_top || [], { money: true });
@@ -531,6 +714,77 @@
 	@media (max-width: 600px) { .bd-ct .bd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 	.bd-ct-mt { margin-top: 16px; }
 	.bd-ct-sec .bd-ct-curhead:first-child { margin-top: 20px; }
+	/* column charts */
+	.bd-ct-cols { display: grid; gap: 10px; align-items: end; margin-top: 16px; }
+	.bd-ct-cols .k-col { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+	.bd-ct-cols .k-val { font-size: 11.5px; font-weight: 600; color: var(--bd-text); text-align: center; min-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums;
+		overflow: hidden; text-overflow: ellipsis; }
+	.bd-ct-cols .k-trk { height: 180px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--bd-border);
+		background: repeating-linear-gradient(to top, transparent 0 44px, var(--bd-border-soft) 44px 45px); }
+	.bd-ct-cols .k-bar { display: block; width: 64%; max-width: 44px; background: #452f78; border-radius: 4px 4px 0 0; transition: height .4s ease; }
+	.bd-ct-cols .k-col:hover .k-bar { filter: brightness(1.15); }
+	.bd-ct-cols .k-bar.warn { background: var(--bd-orange); } .bd-ct-cols .k-bar.crit { background: var(--bd-red); }
+	.bd-ct-cols .k-lbl { font-size: 11px; color: var(--bd-text-2); text-align: center; margin-top: 8px; line-height: 1.25; overflow-wrap: anywhere; }
+	.bd-ct-cols .k-sub { font-size: 11px; color: var(--bd-subtle); text-align: center; margin-top: 2px; }
+	/* area chart */
+	.bd-ct-area { position: relative; margin-top: 14px; }
+	.bd-ct-area .plot { position: relative; height: 190px; border-bottom: 1px solid var(--bd-border);
+		background: repeating-linear-gradient(to top, transparent 0 47px, var(--bd-border-soft) 47px 48px); }
+	.bd-ct-area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+	.bd-ct-area .ln { fill: none; stroke: #452f78; stroke-width: 2; vector-effect: non-scaling-stroke; }
+	.bd-ct-area .ar { fill: #452f78; opacity: .12; }
+	.bd-ct-area .hits { position: absolute; inset: 0; display: grid; }
+	.bd-ct-area .hit { position: relative; }
+	.bd-ct-area .hit .dot { position: absolute; left: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #452f78;
+		box-shadow: 0 0 0 2px var(--bd-card); }
+	.bd-ct-area .hit:hover { background: color-mix(in srgb, #452f78 6%, transparent); }
+	.bd-ct-area .hit .tip { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 3;
+		background: var(--bd-text); color: var(--bd-card); font-size: 11.5px; padding: 5px 8px; border-radius: 6px; }
+	.bd-ct-area .hit:hover .tip { display: block; }
+	.bd-ct-area .xl { display: grid; margin-top: 8px; }
+	.bd-ct-area .xl span { font-size: 11px; color: var(--bd-text-2); text-align: center; white-space: nowrap; }
+	.bd-ct-area .ymax { position: absolute; top: -2px; left: 0; font-size: 11px; color: var(--bd-subtle); background: var(--bd-card); padding-right: 6px; z-index: 2; }
+	/* long titles in lists: cut with an ellipsis, never under the badge */
+	.bd-ct .bd-rows a { gap: 12px; }
+	.bd-ct .bd-rows .bd-row-main { min-width: 0; flex: 1 1 auto; }
+	.bd-ct .bd-rows .bd-row-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.bd-ct .bd-rows .bd-row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.bd-ct .bd-rows .bd-badge, .bd-ct .bd-rows .bd-count { flex: none; }
+	/* billing coverage */
+	.bd-ct-cov { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+	.bd-ct-cov .rw { display: grid; grid-template-columns: 90px minmax(0, 1fr) 56px; align-items: center; column-gap: 12px; }
+	.bd-ct-cov .l { font-size: 13px; font-weight: 600; color: var(--bd-text); }
+	.bd-ct-cov .t { height: 12px; background: var(--bd-sunken); border-radius: 6px; overflow: hidden; }
+	.bd-ct-cov .t span { display: block; height: 100%; border-radius: 6px; }
+	.bd-ct-cov .t .good { background: var(--bd-green); } .bd-ct-cov .t .warn { background: var(--bd-orange); } .bd-ct-cov .t .crit { background: var(--bd-red); }
+	.bd-ct-cov .p { font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+	.bd-ct-cov .p.good { color: var(--bd-green); } .bd-ct-cov .p.warn { color: var(--bd-orange); } .bd-ct-cov .p.crit { color: var(--bd-red); }
+	.bd-ct-cov .s { grid-column: 2 / 4; font-size: 11.5px; color: var(--bd-subtle); margin-top: 4px; }
+	/* heat map */
+	.bd-ct-heat { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: 12.5px; min-width: 640px; margin-top: 6px; }
+	.bd-ct-heat th { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--bd-muted); padding: 4px 8px; text-align: center; }
+	.bd-ct-heat th.rh { text-align: left; text-transform: none; letter-spacing: 0; font-size: 12.5px; color: var(--bd-text); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.bd-ct-heat td { text-align: center; padding: 10px 6px; border-radius: 6px; background: var(--bd-sunken); color: var(--bd-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.bd-ct-heat td.tot, .bd-ct-heat th.tot { background: transparent; color: var(--bd-text); font-weight: 700; }
+	/* stacked bars, legend key */
+	.bd-ct-key { display: flex; gap: 16px; margin-top: 10px; font-size: 12px; color: var(--bd-text-2); }
+	.bd-ct-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+	.bd-ct-stack { display: flex; gap: 2px; }
+	.bd-ct-stack span { display: block; height: 100%; border-radius: 3px; }
+	/* supplier ABC */
+	.bd-ct-abc-bar { display: flex; gap: 2px; height: 14px; border-radius: 6px; overflow: hidden; margin-top: 16px; }
+	.bd-ct-abc-bar span { display: block; height: 100%; }
+	.bd-ct-abc { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+	.bd-ct-abc-t { display: flex; gap: 12px; align-items: flex-start; }
+	.bd-ct-abc-t .k { width: 30px; height: 30px; border-radius: 8px; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+	.bd-ct-abc-t .v { font-size: 14px; font-weight: 700; color: var(--bd-text); }
+	.bd-ct-abc-t .s { font-size: 12px; color: var(--bd-text-2); margin-top: 1px; }
+	.bd-ct-abc-t .nm { font-size: 12px; color: var(--bd-subtle); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px; }
+	.bd-ct-big { padding: 18px 0 4px; }
+	.bd-ct-big .n { font-size: 44px; font-weight: 800; color: var(--bd-accent); line-height: 1; letter-spacing: -.02em; }
+	.bd-ct-big .n.warn { color: var(--bd-orange); }
+	.bd-ct-big .t { font-size: 13px; color: var(--bd-text-2); margin-top: 12px; line-height: 1.5; max-width: 460px; }
+	.bd-ct-big .bd-link { display: inline-block; margin-top: 14px; font-size: 13px; font-weight: 600; }
 	/* requisition-to-payment stepper */
 	.bd-ct-flow { margin-top: 12px; padding: 22px 12px 18px; }
 	.bd-ct-steps { list-style: none; margin: 0; padding: 0; display: grid; }

@@ -747,6 +747,22 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 .bd-tk-grid .bd-tk-list{max-height:330px;overflow-y:auto}.bd-tk-s6{grid-column:span 6}
 .bd-wsx-live.cards-only .bd-grid12{display:none}
 .bd-wsx-tabs{margin:16px 0 4px}
+.bd-rep{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px;align-items:start}
+.bd-rep-g{padding:18px 20px}
+.bd-rep-h{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:var(--bd-text);padding-bottom:12px;border-bottom:1px solid var(--bd-border-soft)}
+.bd-rep-h svg{width:18px;height:18px;fill:none;stroke:var(--bd-accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bd-rep-n{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--bd-accent);background:var(--bd-sunken);padding:2px 9px;border-radius:999px}
+.bd-rep-list{display:flex;flex-direction:column;margin-top:6px}
+.bd-rep-a{display:flex;align-items:center;gap:12px;padding:10px 8px;margin:0 -8px;border-radius:10px;color:inherit;text-decoration:none !important}
+.bd-rep-a:hover{background:var(--bd-sunken)}
+.bd-rep-i{width:34px;height:34px;border-radius:9px;background:var(--bd-sunken);display:flex;align-items:center;justify-content:center;flex:none;color:var(--bd-accent)}
+.bd-rep-a:hover .bd-rep-i{background:#452f78;color:#fff}
+.bd-rep-i svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bd-rep-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.bd-rep-t b{font-size:13px;color:var(--bd-text);font-weight:600}
+.bd-rep-t span{font-size:12px;color:var(--bd-subtle);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd-rep-go{font-size:20px;color:var(--bd-muted);flex:none}
+@media (max-width:1100px){.bd-rep{grid-template-columns:minmax(0,1fr)}}
 .bd-wsx[data-tabp="overview"] [data-pane]:not([data-pane~="overview"]),.bd-wsx[data-tabp="analytics"] [data-pane]:not([data-pane~="analytics"]),
 .bd-wsx[data-tabp="action"] [data-pane]:not([data-pane~="action"]),.bd-wsx[data-tabp="suppliers"] [data-pane]:not([data-pane~="suppliers"]),
 .bd-wsx[data-tabp="payments"] [data-pane]:not([data-pane~="payments"]),.bd-wsx[data-tabp="advances"] [data-pane]:not([data-pane~="advances"]),.bd-wsx[data-tabp="tasks"] [data-pane]:not([data-pane~="tasks"]),
@@ -1465,6 +1481,41 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 
 	const placeholder_cards = (n) => '<div class="bd-card bd-kpi is-loading"><div class="bd-kpi-value"></div></div>'.repeat(n);
 
+	// Reports & setup tab of the Procurement home: our own reports and registers first, each with what it answers
+	function procurement_reports() {
+		const ct = (view) => `/desk/query-report/BD%20Purchase%20Control%20Tower?view=${encodeURIComponent(view)}`;
+		const groups = [
+			[__("Control Tower views"), "radar", [
+				["file-text", __("PO register"), __("Every order with delivery and payment status"), ct("PO Register"), "BD Control Tower PO"],
+				["wallet", __("Payment advice"), __("Bills to pay, with due dates"), ct("Payment Advice"), "BD Control Tower PO"],
+				["hourglass", __("Payment ageing"), __("Outstanding by days overdue"), ct("Payment Ageing"), "BD Control Tower PO"],
+				["triangle-alert", __("Overdue deliveries"), __("Goods past the expected date"), ct("Overdue Deliveries"), "BD Control Tower PO"],
+				["phone-call", __("Follow-ups due"), __("Suppliers to chase today"), ct("Follow-ups Due"), "BD Control Tower PO"],
+				["coins", __("Currency-wise"), __("Orders in each currency"), ct("Currency-wise"), "BD Control Tower PO"],
+				["users", __("Buyer-wise"), __("Totals per buyer"), ct("Buyer-wise"), "BD Control Tower PO"],
+				["building-2", __("Department-wise"), __("Totals per department"), ct("Department-wise"), "BD Control Tower PO"]]],
+			[__("Registers"), "book-open", [
+				["shopping-cart", __("PO tracker"), __("One row per order, kept in step with the ERP"), "/desk/bd-control-tower-po", "BD Control Tower PO"],
+				["clipboard-list", __("PR register"), __("Requisition lines: ordered, received, pending"), "/desk/bd-control-tower-pr", "BD Control Tower PR"],
+				["file-check", __("Vendor contracts"), __("Contracts, validity and expiry"), "/desk/bd-vendor-contract", "BD Vendor Contract"],
+				["store", __("Suppliers"), __("Supplier master with GST and MSME details"), "/desk/supplier", "Supplier"]]],
+			[__("Procurement reports"), "chart-column", [
+				["timer", __("Requisition timeline"), __("Each requisition from raised to received"), "/desk/query-report/BD%20Requisition%20Timeline", "Material Request"],
+				["zap", __("Direct purchase orders"), __("POs raised without a comparison, and why"), "/desk/query-report/BD%20Direct%20Purchase%20Orders", "Purchase Order"],
+				["calendar-clock", __("Procurement ageing"), __("How long documents wait at each step"), "/desk/query-report/BD%20Procurement%20Aging", "Material Request"],
+				["award", __("Team performance"), __("Speed and volume per buyer"), "/desk/query-report/BD%20Procurement%20Team%20Performance", "Purchase Order"],
+				["package-check", __("GRN register"), __("Goods received, line by line"), "/desk/query-report/BD%20GRN%20Register", "Purchase Receipt"]]],
+		];
+		const html = groups.map(([title, ic, links]) => {
+			const ok = links.filter((l) => can_read(l[4]) && report_ok(String(l[3]).split("?")[0]));
+			if (!ok.length) return "";
+			return `<div class="bd-card bd-rep-g"><div class="bd-rep-h">${icon(ic)}<span>${esc(title)}</span><span class="bd-rep-n">${ok.length}</span></div>
+				<div class="bd-rep-list">${ok.map(([i, label, sub, url]) => `<a class="bd-rep-a" href="${esc(url)}"><span class="bd-rep-i">${icon(i)}</span>
+					<span class="bd-rep-t"><b>${esc(label)}</b><span>${esc(sub)}</span></span><span class="bd-rep-go">&rsaquo;</span></a>`).join("")}</div></div>`;
+		}).join("");
+		return html ? `<div class="bd-section-label" data-pane="reports">${esc(__("Procurement reports & registers"))}</div><div class="bd-rep" data-pane="reports">${html}</div>` : "";
+	}
+
 	function enhance_erp_pages() {
 		const t = erp_target();
 		document.body.classList.toggle("bd-wsx-on", !!t && t.kind === "ws");
@@ -1533,7 +1584,8 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 			</div>` : ""}
 			${cfg.tab === "purchasing" && can_read("BD Control Tower PO") ? `<div class="bd-ct-host"></div>` : ""}
 			${!dash && cfg.tab === "purchasing" ? `<div class="bd-tasks-host"${tabbed ? ' data-pane="tasks"' : ""}></div>` : ""}
-			<div class="bd-section-label"${tabbed ? ' data-pane="reports"' : ""}>${esc(dash ? __("Detailed analytics") : cfg.tab === "purchasing" ? __("Reports & setup") : __("{0} workspace", [__(cfg.eyebrow)]))}</div>`;
+			${tabbed ? procurement_reports() : ""}
+			<div class="bd-section-label"${tabbed ? ' data-pane="reports"' : ""}>${esc(dash ? __("Detailed analytics") : cfg.tab === "purchasing" ? (tabbed ? __("ERPNext reports & setup") : __("Reports & setup")) : __("{0} workspace", [__(cfg.eyebrow)]))}</div>`;
 		if (tabbed) {
 			el.dataset.tabp = pane;
 			el.querySelectorAll("[data-pane-btn]").forEach((b) => b.addEventListener("click", () => {

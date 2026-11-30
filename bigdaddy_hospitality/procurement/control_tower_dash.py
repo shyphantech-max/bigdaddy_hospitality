@@ -181,7 +181,9 @@ def get_data(company=None, currency=ALL, from_date=None, to_date=None, buyer=Non
 		"pipeline": _pipeline(company, from_date, to_date),
 		"advances": _advances(rows), "billing": _billing(rows), "terms": _terms(rows),
 		"buyers_perf": _buyers_perf(rows, today)[:12], "lead_times": _lead_times(rows)[:12],
-		"overview": _overview(rows, today),
+		"overview": _overview(rows, today), "analytics": _analytics(rows, today),
+		"suppliers_x": _suppliers_x(rows, today), "payments_x": _payments_x(rows, today),
+		"advance_x": _advance_split(rows), "billing_by_company": _billing_by_company(rows), "actions": _actions(rows, company),
 	}
 
 
@@ -445,3 +447,205 @@ def _overview(rows, today) -> dict:
 	return {"delivery_mix": [{"label": _(k) if k in order else k, "key": k, "value": mix[k]} for k in order + [_("Not set")] if mix.get(k)],
 		"bills": {"invoiced": inv, "paid": paid, "not_due": not_due, "overdue": overdue,
 			"paid_pct": round(paid * 100.0 / inv, 1) if inv else None}}
+
+
+# ------------------------------------------------------------------------------------------- analytics tab (1 Dec 2026)
+SIZE_BANDS = ((5000, "Under ₹5k"), (25000, "₹5k-25k"), (100000, "₹25k-1L"), (500000, "₹1L-5L"), (2500000, "₹5L-25L"), (None, "₹25L+"))
+TAT_BANDS = ((3, "1-3 days"), (7, "4-7 days"), (15, "8-15 days"), (30, "16-30 days"), (60, "31-60 days"), (None, "60+ days"))
+
+
+def _analytics(rows, today) -> dict:
+	amts = sorted((flt(r.po_amount) for r in rows if flt(r.po_amount) > 0), reverse=True)
+	total = sum(amts)
+	n = len(amts)
+	median = (amts[n // 2] if n % 2 else (amts[n // 2 - 1] + amts[n // 2]) / 2) if n else 0
+	top_n = max(1, -(-n * 20 // 100)) if n else 0
+	big = max(rows, key=lambda r: flt(r.po_amount)) if rows else None
+	lead = [flt(r.pr_to_po_tat) + flt(r.po_to_landing_tat) for r in rows if (r.pr_to_po_tat or 0) > 0 and (r.po_to_landing_tat or 0) > 0]
+	stats = {"avg": total / n if n else 0, "median": median, "count": n,
+		"max": flt(big.po_amount) if big else 0, "max_po": big.po_no if big else None, "max_vendor": big.vendor_name if big else None,
+		"max_ref": (big.purchase_order or big.name) if big else None, "max_is_po": bool(big and big.purchase_order),
+		"top20_share": round(sum(amts[:top_n]) * 100.0 / total, 1) if total else None, "top20_n": top_n,
+		"lead_avg": _avg(lead)}
+	# last 12 weeks (Monday starts), PO value and count
+	from frappe.utils import add_days
+
+	w0 = add_days(today, -today.weekday())
+	starts = [add_days(w0, -7 * i) for i in range(11, -1, -1)]
+	weekly = [{"start": str(d), "label": d.strftime("%d %b"), "value": 0.0, "count": 0} for d in starts]
+	for r in rows:
+		if not r.po_date:
+			continue
+		d = getdate(r.po_date)
+		i = (d - starts[0]).days // 7
+		if 0 <= i < 12:
+			weekly[i]["value"] += flt(r.po_amount)
+			weekly[i]["count"] += 1
+	# order size bands
+	sizes = [{"label": _(l), "count": 0, "value": 0.0} for _t, l in SIZE_BANDS]
+	for r in rows:
+		v = flt(r.po_amount)
+		if v <= 0:
+			continue
+		i = next(i for i, (top, _l) in enumerate(SIZE_BANDS) if top is None or v < top)
+		sizes[i]["count"] += 1
+		sizes[i]["value"] += v
+	for x in sizes:
+		x["share"] = round(x["value"] * 100.0 / total, 1) if total else 0
+	# PR -> PO lead-time bands
+	tats = [{"label": _(l), "count": 0} for _t, l in TAT_BANDS]
+	for r in rows:
+		v = r.pr_to_po_tat
+		if v is None or v <= 0:
+			continue
+		i = next(i for i, (top, _l) in enumerate(TAT_BANDS) if top is None or v <= top)
+		tats[i]["count"] += 1
+	# supplier ABC: A = first 80% of spend, B = next 15%, C = the rest
+	vend = {}
+	for r in rows:
+		k = r.vendor_name or r.supplier or _("Not set")
+		vend[k] = vend.get(k, 0.0) + flt(r.po_amount)
+	ranked = sorted(vend.items(), key=lambda x: -x[1])
+	abc = {c: {"cls": c, "suppliers": 0, "value": 0.0, "names": []} for c in "ABC"}
+	run = 0.0
+	for name, v in ranked:
+		share_before = run * 100.0 / total if total else 100
+		c = "A" if share_before < 80 else "B" if share_before < 95 else "C"
+		abc[c]["suppliers"] += 1
+		abc[c]["value"] += v
+		if len(abc[c]["names"]) < 5:
+			abc[c]["names"].append(name)
+		run += v
+	for x in abc.values():
+		x["share"] = round(x["value"] * 100.0 / total, 1) if total else 0
+	# category x company heat map (PO value)
+	cats = [x["label"] for x in _top(rows, "purchase_category", 9) if not x["label"].startswith(_("Others"))][:8]
+	comps = [x["label"] for x in _top(rows, "company", 6)]
+	cell = {}
+	for r in rows:
+		ck = r.purchase_category or _("Not set")
+		if ck in cats:
+			key = (ck, r.company or _("Not set"))
+			cell[key] = cell.get(key, 0.0) + flt(r.po_amount)
+	heat = {"rows": cats, "cols": [_short(c) for c in comps], "cols_full": comps,
+		"values": [[cell.get((c, co), 0.0) for co in comps] for c in cats], "max": max(cell.values()) if cell else 0}
+	return {"stats": stats, "weekly": weekly, "sizes": sizes, "tats": tats, "abc": [abc[c] for c in "ABC"], "heat": heat}
+
+
+def _suppliers_x(rows, today) -> dict:
+	"""Suppliers tab: repeat vs one-off suppliers, spend under contract, and how every order is doing on delivery."""
+	by = {}
+	for r in rows:
+		k = r.supplier or r.vendor_name
+		if not k:
+			continue
+		x = by.setdefault(k, {"pos": 0, "value": 0.0})
+		x["pos"] += 1
+		x["value"] += flt(r.po_amount)
+	total = sum(x["value"] for x in by.values())
+	one = [k for k, x in by.items() if x["pos"] == 1]
+	rep = [k for k, x in by.items() if x["pos"] > 1]
+	contract = set()
+	if frappe.get_meta("Supplier").has_field("bd_under_contract"):
+		contract = set(frappe.get_all("Supplier", filters={"bd_under_contract": 1, "name": ["in", list(by) or [""]]}, pluck="name"))
+	cv = sum(by[k]["value"] for k in contract if k in by)
+	mix = {"on_time": 0, "late": 0, "overdue": 0, "on_track": 0, "no_date": 0}
+	for r in rows:
+		if r.actual_delivery_date and r.expected_delivery_date:
+			mix["on_time" if getdate(r.actual_delivery_date) <= getdate(r.expected_delivery_date) else "late"] += 1
+		elif r.delivery_status == "Delivered" or r.po_status in ("Fully Delivered", "Closed"):
+			mix["on_time"] += 0  # delivered without dates: not measurable
+			mix["no_date"] += 1
+		elif (r.delivery_overdue_days or 0) > 0:
+			mix["overdue"] += 1
+		elif r.expected_delivery_date:
+			mix["on_track"] += 1
+		else:
+			mix["no_date"] += 1
+	return {"one_off": len(one), "repeat": len(rep), "repeat_value_share": round(sum(by[k]["value"] for k in rep) * 100.0 / total, 1) if total else None,
+		"contract_suppliers": len(contract), "contract_share": round(cv * 100.0 / total, 1) if total else None, "contract_value": cv,
+		"delivery_mix": mix}
+
+
+def _payments_x(rows, today) -> dict:
+	"""Payments tab: what falls due week by week, who is overdue, outstanding per company, age of unpaid bills."""
+	from frappe.utils import add_days
+
+	w0 = add_days(today, -today.weekday())
+	weeks = [{"label": _("Overdue"), "value": 0.0, "count": 0, "tone": "crit"}] + [
+		{"label": add_days(w0, 7 * i).strftime("%d %b"), "value": 0.0, "count": 0, "tone": "warn" if i == 0 else ""} for i in range(8)]
+	od, comp, ages = {}, {}, []
+	for r in rows:
+		o = flt(r.outstanding_amount)
+		if o <= 0:
+			continue
+		comp[r.company or _("Not set")] = comp.get(r.company or _("Not set"), 0.0) + o
+		start = r.invoice_date or r.payment_pending_since
+		if start:
+			ages.append(((today - getdate(start)).days, r))
+		if not r.payment_due_date:
+			continue
+		due = getdate(r.payment_due_date)
+		if due < today:
+			weeks[0]["value"] += o
+			weeks[0]["count"] += 1
+			k = r.vendor_name or _("Not set")
+			od[k] = od.get(k, 0.0) + o
+		else:
+			i = (due - w0).days // 7
+			if 0 <= i < 8:
+				weeks[i + 1]["value"] += o
+				weeks[i + 1]["count"] += 1
+	oldest = max(ages, key=lambda x: x[0]) if ages else None
+	return {"weeks": weeks, "overdue_by_supplier": [{"label": k, "value": v} for k, v in sorted(od.items(), key=lambda x: -x[1])[:8]],
+		"by_company": [{"label": _short(k), "full": k, "value": v} for k, v in sorted(comp.items(), key=lambda x: -x[1])],
+		"avg_age": _avg([a for a, _r in ages]), "oldest_days": oldest[0] if oldest else None,
+		"oldest_vendor": oldest[1].vendor_name if oldest else None, "oldest_po": oldest[1].po_no if oldest else None}
+
+
+def _advance_split(rows) -> dict:
+	"""Every rupee of advance, by where it stands: adjusted against a bill, goods in but bill pending, goods not yet in."""
+	split = {"adjusted": 0.0, "awaiting_bill": 0.0, "awaiting_goods": 0.0}
+	comp = {}
+	for r in rows:
+		a = flt(r.advance_paid)
+		if a <= 0:
+			continue
+		delivered = r.delivery_status == "Delivered" or r.po_status in ("Fully Delivered", "Closed")
+		k = "adjusted" if flt(r.invoice_value) else "awaiting_bill" if delivered else "awaiting_goods"
+		split[k] += a
+		comp[r.company or _("Not set")] = comp.get(r.company or _("Not set"), 0.0) + a
+	return {"split": split, "by_company": [{"label": _short(k), "value": v} for k, v in sorted(comp.items(), key=lambda x: -x[1])]}
+
+
+def _billing_by_company(rows) -> list:
+	g = {}
+	for r in rows:
+		if not (r.delivery_status == "Delivered" or r.po_status in ("Fully Delivered", "Closed")):
+			continue
+		x = g.setdefault(r.company or _("Not set"), {"label": _short(r.company), "delivered": 0.0, "billed": 0.0, "pos": 0, "unbilled_pos": 0})
+		x["delivered"] += flt(r.po_amount)
+		x["pos"] += 1
+		if flt(r.invoice_value):
+			x["billed"] += flt(r.po_amount)
+		else:
+			x["unbilled_pos"] += 1
+	out = sorted(g.values(), key=lambda x: -x["delivered"])
+	for x in out:
+		x["pct"] = round(x["billed"] * 100.0 / x["delivered"], 1) if x["delivered"] else 0
+	return out
+
+
+def _actions(rows, company) -> dict:
+	"""Action items: orders waiting for approval, and urgent requisition lines not yet received."""
+	appr = sorted([r for r in rows if r.approval_status == "Pending Approval"], key=lambda r: str(r.po_date or ""))
+	f = {"priority": "Urgent", "line_status": ["!=", "Received"]}
+	if company:
+		f["company"] = company
+	urgent = frappe.get_list("BD Control Tower PR", filters=f, fields=["name", "pr_no", "pr_date", "item_name", "pending_qty", "uom", "department",
+		"material_request"], order_by="pr_date asc", limit_page_length=8)
+	from frappe.utils import date_diff, nowdate
+	return {"approvals": [{"name": r.name, "po_no": r.po_no, "vendor_name": r.vendor_name, "po_amount": r.po_amount, "purchase_order": r.purchase_order,
+			"buyer_manager": r.buyer_manager, "days": date_diff(nowdate(), r.po_date) if r.po_date else None} for r in appr[:8]],
+		"approvals_count": len(appr), "approvals_value": sum(flt(r.po_amount) for r in appr),
+		"urgent": [dict(u, days=date_diff(nowdate(), u.pr_date) if u.pr_date else None) for u in urgent]}
