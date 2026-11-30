@@ -746,6 +746,22 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 .bd-tk-grid>.bd-card{min-width:0;display:flex;flex-direction:column}.bd-tk-grid>.bd-card>.bd-empty{flex:1;display:flex;align-items:center;justify-content:center}
 .bd-tk-grid .bd-tk-list{max-height:330px;overflow-y:auto}.bd-tk-s6{grid-column:span 6}
 .bd-wsx-live.cards-only .bd-grid12{display:none}
+.bd-wsx-tabs{margin:16px 0 4px}
+.bd-wsx[data-tabp="overview"] [data-pane]:not([data-pane~="overview"]),.bd-wsx[data-tabp="analytics"] [data-pane]:not([data-pane~="analytics"]),
+.bd-wsx[data-tabp="action"] [data-pane]:not([data-pane~="action"]),.bd-wsx[data-tabp="tasks"] [data-pane]:not([data-pane~="tasks"]),
+.bd-wsx[data-tabp="reports"] [data-pane]:not([data-pane~="reports"]){display:none !important}
+.bd-wsx[data-tabp]:not([data-tabp="reports"]) ~ .editor-js-container{display:none !important}
+.bd-wsx[data-tabp="overview"] .bd-ct .bd-body,.bd-wsx[data-tabp="tasks"] .bd-ct,.bd-wsx[data-tabp="reports"] .bd-ct{display:none !important}
+.bd-wsx[data-tabp="analytics"] .bd-ct .bd-body,.bd-wsx[data-tabp="action"] .bd-ct .bd-body{grid-template-columns:minmax(0,1fr)}
+.bd-wsx[data-tabp="analytics"] .bd-ct .bd-right,.bd-wsx[data-tabp="action"] .bd-ct .bd-left{display:none !important}
+.bd-wsx[data-tabp="action"] .bd-ct .bd-right{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;height:auto !important;min-height:0 !important;align-items:stretch}
+.bd-wsx[data-tabp="action"] .bd-ct .bd-right>.bd-panel{min-height:0;height:auto}
+.bd-wsx[data-tabp="action"] .bd-ct .bd-right .bd-recent .bd-rows{max-height:420px;flex:none}
+.bd-wsx[data-tabp="tasks"] .bd-tasks-host>:first-child,.bd-wsx[data-tabp="reports"] [data-pane="reports"]{margin-top:16px}
+@media (max-width:1100px){.bd-wsx[data-tabp="action"] .bd-ct .bd-right{grid-template-columns:minmax(0,1fr)}}
+body.bd-ws-buying #page-Workspaces .ce-block:has(.onboarding-widget-box),
+body.bd-ws-buying #page-Workspaces .ce-block:has(.number-widget-box),
+body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:none !important}
 .bd-tk-allclear{display:flex;align-items:center;gap:12px;padding:14px 18px}.bd-tk-allclear b{color:var(--bd-green)}.bd-tk-allclear span{color:var(--bd-subtle);font-size:13px}
 .bd-tk-idle{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:12px;color:var(--bd-subtle)}
 .bd-tk-chart{flex:1;display:flex;flex-direction:column;justify-content:flex-end}.bd-tk-s7{grid-column:span 7}.bd-tk-s5{grid-column:span 5}.bd-tk-s8{grid-column:span 8}.bd-tk-s4{grid-column:span 4}.bd-tk-s12{grid-column:span 12}
@@ -1452,6 +1468,8 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 		const t = erp_target();
 		document.body.classList.toggle("bd-wsx-on", !!t && t.kind === "ws");
 		document.body.classList.toggle("bd-dbx-on", !!t && t.kind === "dash");
+		// Procurement home: ERPNext's own setup checklist, donut and number cards repeat (and disagree with) the figures above
+		document.body.classList.toggle("bd-ws-buying", !!t && t.kind === "ws" && t.name === "Buying" && can_read("BD Control Tower PO"));
 		document.querySelectorAll(".bd-wsx").forEach((el) => { if (!t || el.dataset.key !== t.key) el.remove(); });
 		// display names of workspaces (the route stays /desk/<workspace>)
 		const shown = t && t.kind === "ws" && { Buying: __("Procurement") }[t.name];
@@ -1475,6 +1493,12 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 		const reports = (cfg.reports || []).filter((r) => can_read(r[3]) && report_ok(r[2]));
 		const snapshot = dash && cfg.tab === "finance" && can_read("GL Entry");
 		const eyebrow = dash ? `${__("Dashboard")} · ${__(cfg.eyebrow)}` : __(cfg.eyebrow);
+		// Procurement home: one page, in tabs (client, 1 Dec 2026) - Overview, Analytics, Action items, Tasks, Reports & setup
+		const tabbed = !dash && cfg.tab === "purchasing" && can_read("BD Control Tower PO");
+		const PANES = [["overview", __("Overview")], ["analytics", __("Analytics")], ["action", __("Action items")],
+			["tasks", __("Tasks")], ["reports", __("Reports & setup")]];
+		let pane = "overview";
+		try { const k = localStorage.getItem("bd-buying-tab"); if (PANES.some(([x]) => x === k)) pane = k; } catch (e) { /* private window */ }
 		// Workspace pages greet the person ("Good morning, Angaraj"); the module name moves into the line below.
 		const who = (frappe.session.user_fullname || "").trim() || __("there");
 		const title = dash ? __("{0} dashboard", [__(cfg.title)]) : `${greeting()}, ${who}`;
@@ -1494,19 +1518,34 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 				</div>
 				<div class="bd-hero-emblem" role="img" aria-label="Big Daddy"></div>
 			</div>
+			${tabbed ? `<div class="bd-tabs bd-wsx-tabs" role="tablist" aria-label="${esc(__("Procurement"))}">${PANES.map(([k, label]) =>
+				`<button type="button" role="tab" class="bd-tab${k === pane ? " active" : ""}" data-pane-btn="${k}" aria-selected="${k === pane}">${esc(label)}</button>`).join("")}</div>` : ""}
 			${snapshot ? `<div class="bd-dbx-snap">
 				<div class="bd-tab-head"><div class="bd-section-label">${esc(__("Financial position"))}</div><span class="bd-dbx-fy"></span></div>
 				<div class="bd-kpis bd-snap-cards">${placeholder_cards(4)}</div>
 			</div>` : ""}
-			${cfg.tab ? `<div class="bd-wsx-live${cfg.tab === "purchasing" && can_read("BD Control Tower PO") ? " cards-only" : ""}" hidden>
+			${cfg.tab ? `<div class="bd-wsx-live${cfg.tab === "purchasing" && can_read("BD Control Tower PO") ? " cards-only" : ""}"${tabbed ? ' data-pane="overview"' : ""} hidden>
 				<div class="bd-tab-head"><div class="bd-section-label">${esc(__(dash ? "Big Daddy at a glance" : "At a glance"))}</div>
-					${DASH[cfg.tab] && (!frappe.workspaces || frappe.workspaces[DASH[cfg.tab]]) ? `<a class="bd-link" href="/desk/${esc(DASH[cfg.tab])}">${esc(__("Open full dashboard"))} &rarr;</a>` : ""}</div>
+					${!tabbed && DASH[cfg.tab] && (!frappe.workspaces || frappe.workspaces[DASH[cfg.tab]]) ? `<a class="bd-link" href="/desk/${esc(DASH[cfg.tab])}">${esc(__("Open full dashboard"))} &rarr;</a>` : ""}</div>
 				<div class="bd-tab-cards">${placeholder_cards(4)}</div>
 				<div class="bd-grid12"><div class="bd-skel" style="grid-column: span 12"></div></div>
 			</div>` : ""}
 			${cfg.tab === "purchasing" && can_read("BD Control Tower PO") ? `<div class="bd-ct-host"></div>` : ""}
-			${!dash && cfg.tab === "purchasing" ? `<div class="bd-tasks-host"></div>` : ""}
-			<div class="bd-section-label">${esc(dash ? __("Detailed analytics") : __("{0} workspace", [__(cfg.eyebrow)]))}</div>`;
+			${!dash && cfg.tab === "purchasing" ? `<div class="bd-tasks-host"${tabbed ? ' data-pane="tasks"' : ""}></div>` : ""}
+			<div class="bd-section-label"${tabbed ? ' data-pane="reports"' : ""}>${esc(dash ? __("Detailed analytics") : cfg.tab === "purchasing" ? __("Reports & setup") : __("{0} workspace", [__(cfg.eyebrow)]))}</div>`;
+		if (tabbed) {
+			el.dataset.tabp = pane;
+			el.querySelectorAll("[data-pane-btn]").forEach((b) => b.addEventListener("click", () => {
+				el.dataset.tabp = b.dataset.paneBtn;
+				el.querySelectorAll("[data-pane-btn]").forEach((x) => {
+					x.classList.toggle("active", x === b);
+					x.setAttribute("aria-selected", x === b);
+				});
+				try { localStorage.setItem("bd-buying-tab", b.dataset.paneBtn); } catch (e) { /* private window */ }
+				// charts drawn while hidden have no width: redraw them
+				setTimeout(() => window.dispatchEvent(new Event("resize")), 30);
+			}));
+		}
 		el.querySelectorAll("[data-new]").forEach((b) => b.addEventListener("click", () =>
 			frappe.new_doc(b.dataset.new, JSON.parse(b.dataset.opts || "{}"))));
 		el.querySelectorAll("[data-ws]").forEach((b) => b.addEventListener("click", () => frappe.set_route("Workspaces", b.dataset.ws)));

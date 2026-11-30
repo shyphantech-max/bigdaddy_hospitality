@@ -316,7 +316,7 @@ def run(path: str, dry_run: int = 0) -> dict:
 # ---------------------------------------------------------------------------------------------- sidebar
 def add_sidebar_links() -> bool:
 	"""Procurement (Buying) sidebar: the Control Tower is part of Procurement, not a group of its own (client,
-	1 Dec 2026). Its registers and report sit in the Reports group; the dashboard is the Purchase Dashboard.
+	1 Dec 2026). Its registers and report sit in the Reports group; Home holds the dashboard (in tabs).
 	Groups open in their own panel (the › arrow), like Reports / Items / Setup. Site layer only; re-runnable."""
 	from frappe.desk.doctype.custom_sidebar.custom_sidebar import _save_customization, layer_arrangement
 
@@ -340,12 +340,9 @@ def add_sidebar_links() -> bool:
 	for r in rows:
 		if r.get("type") == "Section Break" and r.get("label") == "Tenders & Contracts":
 			r.update(keep_closed=1, open_in_new_tab=0)
-	# 2. the Purchase Dashboard (with the Control Tower in it) right under Home
-	if not any(r.get("link_type") == "Workspace" and r.get("link_to") == "Purchase Dashboard" for r in rows) and \
-			frappe.db.exists("Workspace", "Purchase Dashboard"):
-		home = next((i for i, r in enumerate(rows) if r.get("type") == "Link" and r.get("link_type") == "Workspace" and r.get("link_to") == "Buying"), 0)
-		rows.insert(home + 1, {"type": "Link", "label": "Dashboard", "link_type": "Workspace", "link_to": "Purchase Dashboard", "child": 0,
-			"icon": "layout-dashboard", "collapsible": 1, "added": 1, "hidden": 0})
+	# 2. no separate "Dashboard" link: the Procurement home (Home) carries the figures, charts and Control Tower in its
+	#    tabs (client, 1 Dec 2026). The Purchase Dashboard workspace itself stays (role dashboards still open it).
+	rows = [r for r in rows if not (r.get("type") == "Link" and r.get("link_type") == "Workspace" and r.get("link_to") == "Purchase Dashboard")]
 	# 3. the registers and the report inside Reports, first
 	at = next((i for i, r in enumerate(rows) if r.get("type") == "Section Break" and r.get("label") == "Reports"), None)
 	if at is not None:

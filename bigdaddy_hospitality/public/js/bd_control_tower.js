@@ -30,7 +30,7 @@
 			this.$w = $(el).addClass("bd-ct");
 			frappe.dom.set_style(CSS, "bd-ct-block-style");
 			this.$w.html(`
-				<div class="bd-tab-head bd-ct-head">
+				<div class="bd-tab-head bd-ct-head" data-pane="overview analytics action">
 					<div><div class="bd-section-label">${__("Control Tower")}</div>
 						<div class="bd-ct-sub">${__("Orders, deliveries and payments, kept in step with the ERP")}</div></div>
 					<div class="bd-ct-links">
@@ -40,7 +40,7 @@
 						<a href="/desk/query-report/BD%20Purchase%20Control%20Tower">${icon("file-text")}${__("Detailed report")}</a>
 					</div>
 				</div>
-				<div class="bd-ct-filters"></div>
+				<div class="bd-ct-filters" data-pane="overview analytics action"></div>
 				<div class="bd-ct-body"><div class="bd-kpis">${'<div class="bd-card bd-kpi is-loading"><div class="bd-kpi-value"></div></div>'.repeat(5)}</div></div>`);
 			this.filters();
 			this.load();
@@ -151,9 +151,10 @@
 			const rep = (view) => ({ route: ["query-report", "BD Purchase Control Tower"], filters: { view } });
 			const days = (v) => (v == null ? "–" : `${v} ${__("days")}`);
 			const html = `
+				<div class="bd-ct-kpiset" data-pane="overview">
 				<div class="bd-kpis">
 					${this.kpi("shopping-cart", __("PO value"), this.money(k.total_amount, true), d.all_currencies && (d.by_currency || []).length > 1
-						? __("{0} orders · {1} currencies, in INR", [k.total_pos, d.by_currency.length]) : orders_n(k.total_pos), reg({}))}
+						? __("{0} orders · {1}", [k.total_pos, d.by_currency.map((x) => x.currency).join(" + ")]) : orders_n(k.total_pos), reg({}))}
 					${this.kpi("hourglass", __("Open PO value"), this.money(k.open_value, true), __("Not closed or cancelled"), po_list({ status: ["in", ["To Receive and Bill", "To Receive", "To Bill"]] }))}
 					${this.kpi("triangle-alert", __("Overdue deliveries"), k.overdue_deliveries, __("Past the expected date"), reg({ delivery_overdue_days: [">", 0] }), k.overdue_deliveries ? "crit" : "")}
 					${this.kpi("package-check", __("Delivered / closed"), `${k.fully_delivered} / ${k.closed}`, __("{0} partially delivered", [k.partially_delivered]), reg({ po_status: ["in", ["Fully Delivered", "Closed"]] }), "good")}
@@ -167,6 +168,7 @@
 					${this.kpi("clipboard-list", __("PR lines pending"), d.pr.pending, __("{0} of {1} lines; {2} urgent", [d.pr.pending, d.pr.lines, d.pr.urgent_pending]), prl({ line_status: "Pending" }), d.pr.urgent_pending ? "warn" : "")}
 				</div>
 				${cur_strip}
+				</div>
 				<div class="bd-body">
 					<div class="bd-col bd-left">
 						${this.panel(__("PO value by month"), __("Purchase orders booked, by PO date"), this.money(k.total_amount), `<div class="bd-chart" data-ch="monthly"></div>`)}
