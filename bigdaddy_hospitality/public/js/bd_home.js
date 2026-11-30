@@ -748,10 +748,11 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 .bd-wsx-live.cards-only .bd-grid12{display:none}
 .bd-wsx-tabs{margin:16px 0 4px}
 .bd-wsx[data-tabp="overview"] [data-pane]:not([data-pane~="overview"]),.bd-wsx[data-tabp="analytics"] [data-pane]:not([data-pane~="analytics"]),
-.bd-wsx[data-tabp="action"] [data-pane]:not([data-pane~="action"]),.bd-wsx[data-tabp="tasks"] [data-pane]:not([data-pane~="tasks"]),
+.bd-wsx[data-tabp="action"] [data-pane]:not([data-pane~="action"]),.bd-wsx[data-tabp="suppliers"] [data-pane]:not([data-pane~="suppliers"]),
+.bd-wsx[data-tabp="payments"] [data-pane]:not([data-pane~="payments"]),.bd-wsx[data-tabp="advances"] [data-pane]:not([data-pane~="advances"]),.bd-wsx[data-tabp="tasks"] [data-pane]:not([data-pane~="tasks"]),
 .bd-wsx[data-tabp="reports"] [data-pane]:not([data-pane~="reports"]){display:none !important}
 .bd-wsx[data-tabp]:not([data-tabp="reports"]) ~ .editor-js-container{display:none !important}
-.bd-wsx[data-tabp="overview"] .bd-ct .bd-body,.bd-wsx[data-tabp="tasks"] .bd-ct,.bd-wsx[data-tabp="reports"] .bd-ct{display:none !important}
+.bd-wsx[data-tabp="tasks"] .bd-ct,.bd-wsx[data-tabp="reports"] .bd-ct{display:none !important}
 .bd-wsx[data-tabp="analytics"] .bd-ct .bd-body,.bd-wsx[data-tabp="action"] .bd-ct .bd-body{grid-template-columns:minmax(0,1fr)}
 .bd-wsx[data-tabp="analytics"] .bd-ct .bd-right,.bd-wsx[data-tabp="action"] .bd-ct .bd-left{display:none !important}
 .bd-wsx[data-tabp="action"] .bd-ct .bd-right{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;height:auto !important;min-height:0 !important;align-items:stretch}
@@ -1495,8 +1496,8 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 		const eyebrow = dash ? `${__("Dashboard")} · ${__(cfg.eyebrow)}` : __(cfg.eyebrow);
 		// Procurement home: one page, in tabs (client, 1 Dec 2026) - Overview, Analytics, Action items, Tasks, Reports & setup
 		const tabbed = !dash && cfg.tab === "purchasing" && can_read("BD Control Tower PO");
-		const PANES = [["overview", __("Overview")], ["analytics", __("Analytics")], ["action", __("Action items")],
-			["tasks", __("Tasks")], ["reports", __("Reports & setup")]];
+		const PANES = [["overview", __("Overview")], ["analytics", __("Analytics")], ["suppliers", __("Suppliers")], ["payments", __("Payments")],
+			["advances", __("Advances & billing")], ["action", __("Action items")], ["tasks", __("Tasks")], ["reports", __("Reports & setup")]];
 		let pane = "overview";
 		try { const k = localStorage.getItem("bd-buying-tab"); if (PANES.some(([x]) => x === k)) pane = k; } catch (e) { /* private window */ }
 		// Workspace pages greet the person ("Good morning, Angaraj"); the module name moves into the line below.

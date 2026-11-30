@@ -303,7 +303,7 @@ add_to_apps_screen = [
 app_include_css = ["bigdaddy_theme.bundle.css"]
 # plain static file (no build step); bump ?v= when it changes so browsers fetch the new copy
 app_include_js = [
-	"/assets/bigdaddy_hospitality/js/bd_home.js?v=79",
+	"/assets/bigdaddy_hospitality/js/bd_home.js?v=81",
 	"/assets/bigdaddy_hospitality/js/bd_item_tax.js?v=2",
 	"/assets/bigdaddy_hospitality/js/bd_print_fix.js?v=3",
 	"/assets/bigdaddy_hospitality/js/bd_composer.js?v=12",  # e-mail composer without Email Account access
@@ -546,7 +546,7 @@ after_migrate.append(f"{_P}.naming.setup_short_forms")
 # no one deletes procurement records: cancel only (1 Dec 2026)
 after_migrate.append(f"{_P}.no_delete.after_migrate")
 # Purchase Control Tower block, mounted inside the Procurement home and the Purchase Dashboard (1 Dec 2026)
-app_include_js.append("/assets/bigdaddy_hospitality/js/bd_control_tower.js?v=9")
+app_include_js.append("/assets/bigdaddy_hospitality/js/bd_control_tower.js?v=19")
 # Vendor contracts (MDLR Group contract list, 1 Dec 2026): daily status, supplier connections, PO indicator
 scheduler_events.setdefault("daily", []).append(
 	"bigdaddy_hospitality.big_daddy_hospitality.doctype.bd_vendor_contract.bd_vendor_contract.refresh_daily")

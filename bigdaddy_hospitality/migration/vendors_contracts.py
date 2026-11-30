@@ -59,7 +59,9 @@ def _rows(path, sheet=None, header_at=None):
 	rows = [(i, r) for i, r in enumerate(ws.iter_rows(values_only=True), start=1) if any(_v(x) for x in r)]
 	if header_at is None:
 		return rows
-	return [(i, r) for i, r in rows if i > header_at]
+	# the real header row (the one that names the vendor column) wins over the hint: data starts below it
+	head = next((i for i, r in rows if any(_v(x) and str(_v(x)).strip().lower() == "vendor name" for x in r)), None)
+	return [(i, r) for i, r in rows if i > (head or header_at)]
 
 
 def _split_name(raw):
