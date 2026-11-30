@@ -106,7 +106,8 @@ def setup_purchase_executive_view() -> dict:
 ALLOWED_DOCTYPES = ["Material Request", "Request for Quotation", "Supplier Quotation", "Purchase Order",
 	"Purchase Receipt", "Purchase Invoice", "Supplier", "Supplier Group", "Item", "Item Price", "Price List", "Item Group",
 	"UOM", "Brand", "Address", "Contact", "BD Procurement Task", "BD Quotation Comparison", "BD Tender",
-	"BD Purchase Team", "BD Rate Contract", "Notification Log", "ToDo", "File"]
+	"BD Purchase Team", "BD Rate Contract", "Notification Log", "ToDo", "File",
+	"BD Control Tower PO", "BD Control Tower PR"]  # Purchase Control Tower (30 Nov 2026)
 HEAD_ROLES = {"BD Purchase Head", "Purchase Manager", "System Manager", "Administrator"}
 
 

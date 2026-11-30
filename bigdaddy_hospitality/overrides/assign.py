@@ -1,4 +1,4 @@
-"""Assign on procurement documents: Purchase Head and Purchase Manager only (client, 28 Nov).
+"""Assign on procurement documents: the Purchase Head only (client, 28 Nov; Purchase Manager dropped 30 Nov).
 
 Covers the form sidebar "Assign" and the list view "Assign To" action, which call these two endpoints.
 bd_assign.js hides the sidebar button for everyone else (same doctypes and roles). Assignments made by
@@ -23,7 +23,7 @@ DOCTYPES = {
 	"BD Rate Contract",
 	"BD Procurement Task",
 }
-ROLES = {"BD Purchase Head", "Purchase Manager"}
+ROLES = {"BD Purchase Head"}  # only the Purchase Head assigns (client, 30 Nov 2026)
 
 
 def can_assign(user: str | None = None) -> bool:
@@ -34,7 +34,7 @@ def can_assign(user: str | None = None) -> bool:
 def _check(args: dict | None) -> None:
 	doctype = (args or frappe.local.form_dict).get("doctype")
 	if doctype in DOCTYPES and not can_assign():
-		frappe.throw(_("Only the Purchase Head or Purchase Manager can assign a {0}").format(_(doctype)),
+		frappe.throw(_("Only the Purchase Head can assign a {0}").format(_(doctype)),
 			frappe.PermissionError)
 
 

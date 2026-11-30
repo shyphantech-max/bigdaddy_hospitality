@@ -328,8 +328,11 @@ def apply_roles():
 	_grant("Material Request", "BD Purchase Executive", ("read", "print"))
 	_grant("Supplier", "BD Purchase Executive", ("read", "write", "create", "report"))
 	_grant("Supplier", "BD Purchase Head", ("read", "write", "create", "report", "export"))
+	# executives cannot cancel an RFQ: they ask the Purchase Head through Request Revoke (rfq_revoke.py)
+	_grant("Request for Quotation", "BD Purchase Executive", ("read", "write", "create", "submit", "amend", "print", "email", "report"))
+	_grant("Supplier Quotation", "BD Purchase Executive", ("read", "write", "create", "submit", "cancel", "amend", "print", "email",
+		"report"))
 	for dt in ("Request for Quotation", "Supplier Quotation"):
-		_grant(dt, "BD Purchase Executive", ("read", "write", "create", "submit", "cancel", "amend", "print", "email", "report"))
 		_grant(dt, "BD Purchase Head", ("read", "write", "create", "submit", "cancel", "amend", "print", "email", "report",
 			"export"))
 	_grant("Purchase Order", "BD Purchase Executive", ("read", "write", "create", "print", "email", "report"))

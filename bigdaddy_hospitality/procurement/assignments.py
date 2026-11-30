@@ -42,6 +42,13 @@ def _require_track():
 		frappe.throw(_("Only the Purchase Head or a purchase manager can track, update or transfer tasks."), frappe.PermissionError)
 
 
+def _require_assigner():
+	from bigdaddy_hospitality.overrides.assign import can_assign
+
+	if not can_assign():
+		frappe.throw(_("Only the Purchase Head can assign or transfer tasks."), frappe.PermissionError)
+
+
 def _rows(value):
 	return [r for r in (value or "").replace("\n", ",").split(",") if r.strip()]
 
@@ -152,6 +159,8 @@ def add(args=None):
 	if isinstance(rows, str):
 		rows = frappe.parse_json(rows) if rows.startswith("[") else _rows(rows)
 	whole = args.get("bd_scope") != "Selected items" or not rows
+	if args.get("doctype") in TASK_DOCS:
+		_require_assigner()  # only the Purchase Head assigns (client, 30 Nov 2026)
 	if not whole:
 		_require_track()
 		if len(frappe.parse_json(args.get("assign_to")) or []) > 1:
@@ -391,6 +400,8 @@ def set_task_status(todo, status):
 		frappe.throw(_("Unknown task status."))
 	t = frappe.get_doc("ToDo", todo)
 	_check_can_update(t)
+	if status == "Open":
+		_require_assigner()  # re-opening a task is the Purchase Head's decision
 	t.status = status
 	t.save(ignore_permissions=True)
 	return t.status
@@ -412,6 +423,7 @@ def transfer_task(todo, to_user, reason=None):
 	from frappe.desk.form import assign_to as A
 
 	t = frappe.get_doc("ToDo", todo)
+	_require_assigner()
 	_check_can_update(t)
 	if t.status != "Open":
 		frappe.throw(_("Only an open task can be transferred."))
@@ -586,3 +598,58 @@ def complete_my_task(todo):
 	t.status = "Closed"
 	t.save(ignore_permissions=True)
 	return t.status
+
+
+
+# ---------------------------------------------------------------- the task itself (client, 30 Nov 2026)
+# A task on a procurement document is set by the Purchase Head. The person it is assigned to can only mark it
+# complete: not change its note, due date, priority or people, not re-open, cancel / remove or delete it.
+TASK_DOCS = {"Material Request", "Request for Quotation", "Supplier Quotation", "BD Quotation Comparison", "Purchase Order",
+	"Purchase Receipt", "Purchase Invoice", "BD Tender", "BD Rate Contract", "BD Procurement Task"}
+TODO_LOCKED = ("description", "date", "priority", "allocated_to", "assigned_by", "reference_type", "reference_name",
+	"role", "bd_item_rows", "bd_items", "color")
+
+
+def _task_rules_apply(doc):
+	if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch or doc.flags.get("bd_system"):
+		return False
+	if doc.reference_type not in TASK_DOCS:
+		return False
+	from bigdaddy_hospitality.overrides.assign import can_assign
+
+	return not can_assign()
+
+
+def todo_guard(doc, method=None):
+	"""ToDo validate: only the Purchase Head creates or edits procurement tasks; the assignee may only complete theirs."""
+	if not _task_rules_apply(doc):
+		return
+	user = frappe.session.user
+	if doc.is_new():
+		frappe.throw(_("Only the Purchase Head can assign tasks on a {0}.").format(_(doc.reference_type)),
+			frappe.PermissionError, title=_("Not allowed"))
+	before = doc.get_doc_before_save() or frappe.get_doc("ToDo", doc.name)
+	if user != before.allocated_to:
+		frappe.throw(_("This task belongs to {0}. Only they can mark it complete; only the Purchase Head can change it.").format(
+			get_user_fullname(before.allocated_to)), frappe.PermissionError, title=_("Someone else's task"))
+	changed = [f for f in TODO_LOCKED if doc.meta.has_field(f) and (doc.get(f) or "") != (before.get(f) or "")]
+	if changed:
+		frappe.throw(_("You can only mark your task complete. Ask the Purchase Head to change its details."),
+			frappe.PermissionError, title=_("Task set by the Purchase Head"))
+	if doc.status != before.status and not (before.status == "Open" and doc.status == "Closed"):
+		frappe.throw(_("You can only mark your task complete. Only the Purchase Head can re-open, cancel or remove it."),
+			frappe.PermissionError, title=_("Task set by the Purchase Head"))
+
+
+def todo_on_trash(doc, method=None):
+	"""Deleting a procurement task from the desk: the Purchase Head only (a document's own deletion still removes them)."""
+	cmd = (frappe.local.form_dict or {}).get("cmd") if getattr(frappe.local, "form_dict", None) else None
+	if cmd in ("frappe.client.delete", "frappe.desk.reportview.delete_items", "frappe.client.delete_doc") and _task_rules_apply(doc):
+		frappe.throw(_("Only the Purchase Head can delete a task."), frappe.PermissionError)
+
+
+def hide_todo_color():
+	"""after_migrate: the task form has no Color field (client, 1 Dec 2026)."""
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	make_property_setter("ToDo", "color", "hidden", 1, "Check", validate_fields_for_doctype=False)

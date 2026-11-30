@@ -535,4 +535,94 @@
 			}
 		},
 	});
+	// ---------------------------------------------------------------- RFQ revoke (30 Nov 2026)
+	// Submitted RFQ: purchase executives "Request Revoke" (reason), the Purchase Head approves / rejects, or revokes
+	// on their own. Revoking cancels the RFQ and opens an editable copy (same number + "-1"). Server: rfq_revoke.py.
+	const RV = "bigdaddy_hospitality.procurement.rfq_revoke.";
+	const role = (r) => (frappe.user_roles || []).includes(r);
+	const can_revoke = () => frappe.session.user === "Administrator" || role("BD Purchase Head") || role("Purchase Manager") || role("System Manager");
+	const who = (u) => frappe.utils.escape_html(frappe.user.full_name(u) || u || "");
+	const when = (d) => (d ? frappe.datetime.str_to_user(d).slice(0, 16) : "");
+	const say = (t) => frappe.utils.escape_html(t || "");
+
+	function revoke_dialog(frm, requested) {
+		const d = new frappe.ui.Dialog({
+			title: requested ? __("Approve revoke of {0}", [frm.doc.name]) : __("Revoke {0}", [frm.doc.name]),
+			fields: [
+				{ fieldtype: "HTML", options: `<p class="text-muted" style="margin-bottom:12px">${__("The RFQ is cancelled and an editable copy ({0}) opens with all its data. Edit it and submit it again; tell suppliers who already received the RFQ about the change.", [say(frm.doc.name + "-1")])}</p>` },
+				{ fieldname: "reason", fieldtype: "Small Text", label: requested ? __("Note (optional)") : __("Reason (optional)") },
+			],
+			primary_action_label: requested ? __("Approve and Revoke") : __("Revoke and Edit"),
+			primary_action(v) {
+				d.disable_primary_action();
+				frappe.xcall(RV + "revoke", { rfq: frm.doc.name, reason: v.reason || "" })
+					.then((r) => { d.hide(); frappe.show_alert({ message: __("Revoked. Edit {0} and submit it again.", [r.name]), indicator: "green" }); frappe.set_route("Form", "Request for Quotation", r.name); })
+					.catch(() => d.enable_primary_action());
+			},
+		});
+		d.show();
+	}
+
+	function request_dialog(frm) {
+		const d = new frappe.ui.Dialog({
+			title: __("Request revoke of {0}", [frm.doc.name]),
+			fields: [
+				{ fieldtype: "HTML", options: `<p class="text-muted" style="margin-bottom:12px">${__("The Purchase Head is asked to approve. Once approved, an editable copy of this RFQ opens for you.")}</p>` },
+				{ fieldname: "reason", fieldtype: "Small Text", label: __("What needs to change, and why"), reqd: 1 },
+			],
+			primary_action_label: __("Send Request"),
+			primary_action(v) {
+				d.disable_primary_action();
+				frappe.xcall(RV + "request_revoke", { rfq: frm.doc.name, reason: v.reason })
+					.then(() => { d.hide(); frappe.show_alert({ message: __("Revoke request sent to the Purchase Head"), indicator: "green" }); frm.reload_doc(); })
+					.catch(() => d.enable_primary_action());
+			},
+		});
+		d.show();
+	}
+
+	function reject_dialog(frm) {
+		const d = new frappe.ui.Dialog({
+			title: __("Reject revoke request"),
+			fields: [{ fieldname: "note", fieldtype: "Small Text", label: __("Reason (sent to {0})", [who(frm.doc.bd_revoke_requested_by)]) }],
+			primary_action_label: __("Reject"),
+			primary_action(v) {
+				d.disable_primary_action();
+				frappe.xcall(RV + "reject_revoke", { rfq: frm.doc.name, note: v.note || "" })
+					.then(() => { d.hide(); frm.reload_doc(); })
+					.catch(() => d.enable_primary_action());
+			},
+		});
+		d.show();
+	}
+
+	frappe.ui.form.on("Request for Quotation", {
+		refresh(frm) {
+			const doc = frm.doc;
+			if (!frm.fields_dict.bd_revoke_status || frm.is_new()) return;
+			const st = doc.bd_revoke_status, head = can_revoke();
+			if (doc.docstatus === 2 && doc.bd_revoked_to) {
+				frm.set_intro(__("Revoked by {0}. The editable copy is {1}.", [who(doc.bd_revoke_decided_by),
+					`<a href="/desk/request-for-quotation/${encodeURIComponent(doc.bd_revoked_to)}">${say(doc.bd_revoked_to)}</a>`]), "blue");
+				frm.add_custom_button(__("Open Editable Copy"), () => frappe.set_route("Form", "Request for Quotation", doc.bd_revoked_to));
+				return;
+			}
+			if (doc.docstatus !== 1) return;
+			if (st === "Requested") {
+				frm.set_intro(__("Revoke requested by {0} on {1}: {2}", [who(doc.bd_revoke_requested_by), when(doc.bd_revoke_requested_on),
+					`<i>${say(doc.bd_revoke_reason)}</i>`]) + (head ? "" : " " + __("Waiting for the Purchase Head.")), "orange");
+				if (head) {
+					frm.add_custom_button(__("Approve Revoke"), () => revoke_dialog(frm, true), __("Revoke"));
+					frm.add_custom_button(__("Reject Revoke"), () => reject_dialog(frm), __("Revoke"));
+				}
+				return;
+			}
+			if (st === "Rejected") {
+				frm.set_intro(__("Revoke request rejected by {0}{1}", [who(doc.bd_revoke_decided_by),
+					doc.bd_revoke_note ? ": <i>" + say(doc.bd_revoke_note) + "</i>" : ""]), "red");
+			}
+			if (head) frm.add_custom_button(__("Revoke and Edit"), () => revoke_dialog(frm, false));
+			else if (frappe.model.can_write("Request for Quotation")) frm.add_custom_button(__("Request Revoke"), () => request_dialog(frm));
+		},
+	});
 })();

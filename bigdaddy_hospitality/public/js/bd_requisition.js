@@ -282,6 +282,9 @@ frappe.ui.form.on("Material Request", {
 	setup(frm) {
 		if (!frm.fields_dict.bd_department) return;
 		frm.set_query("bd_department", () => ({ filters: { company: frm.doc.company, is_group: 0 } }));
+		if (frm.fields_dict.bd_sub_department) {
+			frm.set_query("bd_sub_department", () => ({ filters: { department: frm.doc.bd_department || "", is_active: 1 } }));
+		}
 	},
 	company(frm) {
 		if (!frm.doc.bd_department || !frm.doc.company) return;
@@ -363,10 +366,16 @@ frappe.ui.form.on("Material Request", {
 		});
 	}
 	const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
-	// N working days after the requisition date; Sundays are not counted
+	// N working days after the requisition date; Sundays are not counted. N comes from the Purchase Category
+	// (Routine 7, Bulk 15, Capex 30, Project 45 by default; BD Procurement Settings).
+	const days = (frm) => {
+		const c = F() && F().category_days;
+		return (c && c[frm.doc.bd_purchase_category || "Routine Purchase"]) || F().min_days || 7;
+	};
+	const cat_label = (frm) => (frm.doc.bd_purchase_category ? __(frm.doc.bd_purchase_category) : __("Regular requisition"));
 	const earliest = (frm) => {
 		let d = frappe.datetime.str_to_obj(frm.doc.transaction_date || frappe.datetime.get_today());
-		let left = F().min_days || 7;
+		let left = days(frm);
 		while (left > 0) {
 			d = frappe.datetime.add_days(d, 1);
 			d = typeof d === "string" ? frappe.datetime.str_to_obj(d) : d;
@@ -382,7 +391,7 @@ frappe.ui.form.on("Material Request", {
 		if (dp && min) dp.update({ minDate: frappe.datetime.str_to_obj(min) });
 		const desc = urgent(frm)
 			? __("Urgent: earlier dates allowed; the approvers see the reason and evidence.")
-			: __("Regular requisition: on or after {0} ({1} working days from the requisition date; Sundays are not counted).", [frappe.datetime.str_to_user(min), F().min_days]);
+			: __("{0}: on or after {1} ({2} working days from the requisition date; Sundays are not counted).", [cat_label(frm), frappe.datetime.str_to_user(min), days(frm)]);
 		frm.set_df_property("schedule_date", "description", desc);
 	}
 
@@ -577,10 +586,22 @@ frappe.ui.form.on("Material Request", {
 			else apply_earliest(frm);
 			set_min_dates(frm);
 		},
+		bd_purchase_category(frm) {
+			if (!F()) return;
+			apply_earliest(frm);
+			set_min_dates(frm);
+		},
+		bd_department(frm) {
+			// the sub-department must sit under the requesting department
+			if (!frm.doc.bd_sub_department) return;
+			frappe.db.get_value("BD Sub Department", frm.doc.bd_sub_department, "department").then((r) => {
+				if ((r.message || {}).department !== frm.doc.bd_department) frm.set_value("bd_sub_department", "");
+			});
+		},
 		schedule_date(frm) {
 			if (!F() || !is_pr(frm) || urgent(frm) || !frm.doc.schedule_date) return;
 			if (frm.doc.schedule_date < earliest(frm)) {
-				frappe.show_alert({ message: __("Regular requisition: Required By is at least {0} working days after the requisition date (Sundays not counted)", [F().min_days]), indicator: "orange" });
+				frappe.show_alert({ message: __("{0}: Required By is at least {1} working days after the requisition date (Sundays not counted)", [cat_label(frm), days(frm)]), indicator: "orange" });
 				frm.set_value("schedule_date", earliest(frm));
 			}
 		},
@@ -610,7 +631,7 @@ frappe.ui.form.on("Material Request", {
 			if (!F() || !is_pr(frm) || urgent(frm)) return;
 			const row = locals[cdt][cdn];
 			if (row.schedule_date && row.schedule_date < earliest(frm)) {
-				frappe.show_alert({ message: __("Row {0}: Required By is at least {1} working days after the requisition date (Sundays not counted)", [row.idx, F().min_days]), indicator: "orange" });
+				frappe.show_alert({ message: __("Row {0}: Required By is at least {1} working days after the requisition date (Sundays not counted)", [row.idx, days(frm)]), indicator: "orange" });
 				frappe.model.set_value(cdt, cdn, "schedule_date", earliest(frm));
 			}
 		},
@@ -861,4 +882,115 @@ frappe.ui.form.on("Material Request", {
 			frm.bd_render_status();
 		},
 	});
+})();
+
+// ---- Client meeting, 30 Nov 2026 --------------------------------------------------------------------------
+// * Create > Purchase Order: confirm that RFQ / quotations / comparison are bypassed, and why (kept on the order
+//   and in the BD Direct Purchase Orders report).
+// * An assigned requisition is processed only by its assignee(s) or the Purchase Head: nobody else gets "Create".
+// * Stop / Re-open: the Purchase Head's decision, explained, with a reason on the timeline.
+(function () {
+	const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
+	const is_req = (frm) => ["Purchase", "Manufacture"].includes(frm.doc.material_request_type);
+	const HEAD_ROLES = ["BD Purchase Head", "Purchase Manager", "System Manager"];
+	const head = () => frappe.session.user === "Administrator" || HEAD_ROLES.some((r) => (frappe.user_roles || []).includes(r));
+	const CREATE = [__("Purchase Order"), __("Request for Quotation"), __("Supplier Quotation")];
+
+	function confirm_bypass(frm, go) {
+		const d = new frappe.ui.Dialog({
+			title: __("Bypass the comparison?"),
+			fields: [
+				{ fieldtype: "HTML", options: `<div class="alert alert-warning" style="margin-bottom:12px">
+					<b>${esc(__("You are creating a Purchase Order directly from {0}.", [frm.doc.name]))}</b><br>
+					${esc(__("This skips the RFQ, supplier quotations and the quotation comparison / commercial approval. The order will be marked \"Comparison Bypassed\" and shown in the BD Direct Purchase Orders report."))}</div>` },
+				{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason for bypassing comparison"), reqd: 1,
+					description: __("e.g. single-source item, rate contract price, emergency breakdown, repeat order at the last price") },
+			],
+			primary_action_label: __("Yes, create Purchase Order"),
+			primary_action(v) {
+				d.hide();
+				frappe.flags.bd_bypass = { mr: frm.doc.name, reason: (v.reason || "").trim(), at: Date.now() };
+				go();
+			},
+			secondary_action_label: __("Cancel"),
+			secondary_action: () => d.hide(),
+		});
+		d.show();
+	}
+
+	function stop_dialog(frm, status, original) {
+		if (!head()) {
+			frappe.msgprint(__("Only the Purchase Head can stop or re-open a requisition."));
+			return;
+		}
+		const stop = status === "Stopped";
+		const d = new frappe.ui.Dialog({
+			title: stop ? __("Stop {0}?", [frm.doc.name]) : __("Re-open {0}?", [frm.doc.name]),
+			fields: [
+				{ fieldtype: "HTML", options: `<p>${esc(stop
+					? __("Stop puts purchasing on hold: no RFQ, quotation or Purchase Order can be raised against the remaining quantity until it is re-opened. Documents already raised are not affected. Use it when the need is on hold or no longer required.")
+					: __("Re-open lets purchasing continue on the quantity still to order."))}</p>` },
+				{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: stop ? 1 : 0 },
+			],
+			primary_action_label: stop ? __("Stop") : __("Re-open"),
+			primary_action(v) {
+				d.hide();
+				frappe.call({
+					method: "erpnext.stock.doctype.material_request.material_request.update_status",
+					args: { name: frm.doc.name, status, reason: v.reason || "" },
+					freeze: true,
+					callback: (r) => { if (!r.exc) frm.reload_doc(); },
+				});
+			},
+		});
+		d.show();
+	}
+
+	function wrap(frm) {
+		const ev = frm.events;
+		if (!ev || frm.__bd_wrapped_30nov) return;
+		frm.__bd_wrapped_30nov = true;
+		const make_po = ev.make_purchase_order;
+		if (make_po) ev.make_purchase_order = (f) => confirm_bypass(f, () => make_po(f));
+		const upd = ev.update_status;
+		if (upd) ev.update_status = (f, status) => (is_req(f) ? stop_dialog(f, status, upd) : upd(f, status));
+	}
+
+	frappe.ui.form.on("Material Request", {
+		refresh(frm) {
+			wrap(frm);
+			if (frm.is_new() || frm.doc.docstatus !== 1 || !is_req(frm)) return;
+			if (!head()) {
+				frm.remove_custom_button(__("Stop"));
+				frm.remove_custom_button(__("Re-open"));
+			}
+			frappe.xcall("bigdaddy_hospitality.procurement.ownership.processing_rights", { name: frm.doc.name }).then((r) => {
+				if (!r || r.allowed) return;
+				CREATE.forEach((b) => frm.remove_custom_button(b, __("Create")));
+				frm.set_intro(__("Assigned to {0}. Only the assignee or the Purchase Head can raise an RFQ or Purchase Order from it.",
+					[r.names]), "orange");
+			}).catch(() => {});
+		},
+	});
+})();
+
+// ---- "⋯" menu / Ctrl+B: "New Purchase Requisition" (or Material Indent), not "New Material Request" -----------
+// The new document is of the same kind as the one open (client, 1 Dec 2026).
+(function () {
+	const T = frappe.ui.form.Toolbar;
+	if (!T || T.prototype.__bd_new_label) return;
+	T.prototype.__bd_new_label = true;
+	const add_new = T.prototype.add_new;
+	T.prototype.add_new = function () {
+		if (!this.frm || this.frm.doctype !== "Material Request") return add_new.apply(this, arguments);
+		const p = this.frm.perm[0];
+		if (!(p && p.create) || this.frm.meta.issingle || this.frm.meta.in_create) return;
+		const type = this.frm.doc.material_request_type;
+		const indent = ["Material Transfer", "Material Issue"].includes(type);
+		const label = indent ? __("Material Indent") : type === "Manufacture" ? __("Work Order Requisition") : __("Purchase Requisition");
+		this.page.add_menu_item(__("New {0}", [label]), () => {
+			frappe.route_options = { material_request_type: type || "Purchase" };
+			frappe.new_doc("Material Request", true);
+		}, true, { shortcut: "Ctrl+B", condition: () => !this.frm.is_new() });
+	};
 })();

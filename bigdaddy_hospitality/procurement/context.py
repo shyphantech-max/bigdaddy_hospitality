@@ -98,6 +98,10 @@ def boot_session(bootinfo):
 		bootinfo.bd_features = {"enabled": 1, "min_days": min_days(), "see_values": can_see_values(),
 			"quick_item": can_quick_create_item(), "track_tasks": can_track(),
 			"item_group": frappe.db.get_single_value("Stock Settings", "item_group") or ""} if on else {"enabled": 0}
+		if on:  # Purchase Category timelines (client, 30 Nov 2026)
+			from bigdaddy_hospitality.procurement.categories import all_days
+
+			bootinfo.bd_features["category_days"] = all_days()
 	except Exception:
 		frappe.log_error("BD features boot")
 		bootinfo.bd_features = {"enabled": 0}

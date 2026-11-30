@@ -117,8 +117,11 @@ def earliest_date(transaction_date) -> object:
 def _check_required_dates(doc):
 	if (doc.get("bd_priority") or "Regular") == "Urgent":
 		return  # earlier dates allowed; reason + evidence checked above, the approvers see both
-	earliest = getdate(earliest_date(doc.transaction_date))
-	days = min_days()
+	from bigdaddy_hospitality.procurement.categories import min_days_for
+
+	days = min_days_for(doc)  # per Purchase Category (Routine 7, Bulk 15, Capex 30, Project 45 by default)
+	earliest = getdate(add_working_days(doc.transaction_date or nowdate(), days))
+	cat = doc.get("bd_purchase_category")
 	hint = _("Choose Urgent priority with a reason and evidence if it is needed earlier.")
 	if not doc.get("schedule_date"):
 		doc.schedule_date = earliest
@@ -130,8 +133,8 @@ def _check_required_dates(doc):
 				row.idx, row.item_code or "", formatdate(row.schedule_date), formatdate(earliest), days, hint),
 				title=_("Required By too early"))
 	if getdate(doc.schedule_date) < earliest:
-		frappe.throw(_("Regular requisition: Required By must be on or after {0} ({1} working days from the requisition date, Sundays not counted). {2}").format(
-			formatdate(earliest), days, hint), title=_("Required By too early"))
+		frappe.throw(_("{0}: Required By must be on or after {1} ({2} working days from the requisition date, Sundays not counted). {3}").format(
+			_(cat) if cat else _("Regular requisition"), formatdate(earliest), days, hint), title=_("Required By too early"))
 
 
 def _sync_specs(doc):

@@ -1,0 +1,433 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "autoname": "CTPO-.#####",
+ "creation": "2026-11-30 23:59:00.000000",
+ "description": "Purchase Control Tower: one row per purchase order (booking, approval, delivery, invoice and payment follow-up). Migrated from the Purchase Control Tower workbook.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "order_section",
+  "po_no",
+  "po_date",
+  "company",
+  "supplier",
+  "vendor_name",
+  "cb_order",
+  "buyer_manager",
+  "buyer",
+  "pr_no",
+  "pr_date",
+  "department",
+  "purchase_category",
+  "payment_terms",
+  "currency",
+  "po_amount",
+  "delivery_section",
+  "approval_status",
+  "po_release_date",
+  "expected_delivery_date",
+  "actual_delivery_date",
+  "cb_delivery",
+  "delivery_status",
+  "delivery_location",
+  "po_status",
+  "payment_section",
+  "advance_paid",
+  "invoice_no",
+  "invoice_date",
+  "invoice_value",
+  "outstanding_amount",
+  "cb_payment",
+  "payment_due_date",
+  "payment_pending_since",
+  "payment_overdue_days",
+  "payment_ageing",
+  "payment_remarks",
+  "tracking_section",
+  "pr_to_po_tat",
+  "po_to_landing_tat",
+  "delivery_overdue_days",
+  "cb_tracking",
+  "last_followup_date",
+  "next_followup_date",
+  "source_section",
+  "purchase_order",
+  "cb_source",
+  "import_batch",
+  "source_row"
+ ],
+ "fields": [
+  {
+   "fieldname": "order_section",
+   "fieldtype": "Section Break",
+   "label": "Purchase Order"
+  },
+  {
+   "fieldname": "po_no",
+   "fieldtype": "Data",
+   "label": "PO No.",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "po_date",
+   "fieldtype": "Date",
+   "label": "PO Date",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Vendor",
+   "options": "Supplier",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "vendor_name",
+   "fieldtype": "Data",
+   "label": "Vendor Name (as in register)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_order",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "buyer_manager",
+   "fieldtype": "Data",
+   "label": "Buyer Manager",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "buyer",
+   "fieldtype": "Link",
+   "label": "Buyer (user)",
+   "options": "User"
+  },
+  {
+   "fieldname": "pr_no",
+   "fieldtype": "Data",
+   "label": "PR No.",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "pr_date",
+   "fieldtype": "Date",
+   "label": "PR Date"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "purchase_category",
+   "fieldtype": "Data",
+   "label": "Purchase Category",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "payment_terms",
+   "fieldtype": "Data",
+   "label": "Payment Terms"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "default": "INR"
+  },
+  {
+   "fieldname": "po_amount",
+   "fieldtype": "Currency",
+   "label": "PO Amount",
+   "in_list_view": 1,
+   "bold": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "delivery_section",
+   "fieldtype": "Section Break",
+   "label": "Approval & Delivery"
+  },
+  {
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "label": "Approval Status",
+   "options": "\nDraft\nPending Approval\nApproved\nVerbal Approval\nOn Hold\nRejected\nCancelled",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "po_release_date",
+   "fieldtype": "Date",
+   "label": "PO Release Date"
+  },
+  {
+   "fieldname": "expected_delivery_date",
+   "fieldtype": "Date",
+   "label": "Expected Delivery Date"
+  },
+  {
+   "fieldname": "actual_delivery_date",
+   "fieldtype": "Date",
+   "label": "Actual Delivery Date"
+  },
+  {
+   "fieldname": "cb_delivery",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "delivery_status",
+   "fieldtype": "Select",
+   "label": "Delivery Status",
+   "options": "\nPending\nPartially Delivered\nDelivered\nCancelled",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "delivery_location",
+   "fieldtype": "Data",
+   "label": "Delivery Location"
+  },
+  {
+   "fieldname": "po_status",
+   "fieldtype": "Select",
+   "label": "PO Status",
+   "options": "\nDraft\nPending Approval\nPending\nReleased\nAdvance Paid\nPartially Delivered\nFully Delivered\nClosed\nCancelled",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "payment_section",
+   "fieldtype": "Section Break",
+   "label": "Invoice & Payment"
+  },
+  {
+   "fieldname": "advance_paid",
+   "fieldtype": "Currency",
+   "label": "Advance Amount Paid",
+   "description": "Cumulative amount paid against the PO",
+   "options": "currency"
+  },
+  {
+   "fieldname": "invoice_no",
+   "fieldtype": "Data",
+   "label": "Invoice No."
+  },
+  {
+   "fieldname": "invoice_date",
+   "fieldtype": "Date",
+   "label": "Invoice Date"
+  },
+  {
+   "fieldname": "invoice_value",
+   "fieldtype": "Currency",
+   "label": "Invoice Value",
+   "options": "currency"
+  },
+  {
+   "fieldname": "outstanding_amount",
+   "fieldtype": "Currency",
+   "label": "Outstanding Amount",
+   "read_only": 1,
+   "description": "Invoice Value less Advance Paid",
+   "options": "currency"
+  },
+  {
+   "fieldname": "cb_payment",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payment_due_date",
+   "fieldtype": "Date",
+   "label": "Payment Due Date"
+  },
+  {
+   "fieldname": "payment_pending_since",
+   "fieldtype": "Date",
+   "label": "Payment Pending Since",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_overdue_days",
+   "fieldtype": "Int",
+   "label": "Payment Overdue Days",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_ageing",
+   "fieldtype": "Data",
+   "label": "Payment Ageing",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_remarks",
+   "fieldtype": "Small Text",
+   "label": "Payment Remarks"
+  },
+  {
+   "fieldname": "tracking_section",
+   "fieldtype": "Section Break",
+   "label": "TAT & Follow-up"
+  },
+  {
+   "fieldname": "pr_to_po_tat",
+   "fieldtype": "Int",
+   "label": "PR to PO TAT (days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "po_to_landing_tat",
+   "fieldtype": "Int",
+   "label": "PO to Landing TAT (days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "delivery_overdue_days",
+   "fieldtype": "Int",
+   "label": "Delivery Overdue Days",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_tracking",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_followup_date",
+   "fieldtype": "Date",
+   "label": "Last Follow-up Date"
+  },
+  {
+   "fieldname": "next_followup_date",
+   "fieldtype": "Date",
+   "label": "Next Follow-up Date"
+  },
+  {
+   "fieldname": "source_section",
+   "fieldtype": "Section Break",
+   "label": "Source",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "purchase_order",
+   "fieldtype": "Link",
+   "label": "ERP Purchase Order",
+   "options": "Purchase Order",
+   "description": "Link the ERP order once it is raised in the system"
+  },
+  {
+   "fieldname": "cb_source",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "import_batch",
+   "fieldtype": "Data",
+   "label": "Imported From",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_row",
+   "fieldtype": "Int",
+   "label": "Register Row",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-30 23:59:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "BD Control Tower PO",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Purchase Head",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BD Purchase Executive",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Auditor"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "po_no,vendor_name,pr_no,invoice_no",
+ "show_title_field_in_link": 1,
+ "sort_field": "po_date",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "po_no",
+ "track_changes": 1
+}

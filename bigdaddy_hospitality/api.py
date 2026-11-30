@@ -140,6 +140,8 @@ ATTENTION = [
 	# purchase head ("__today__" is replaced by today's date; entries whose fields a site lacks are skipped)
 	("Purchase orders awaiting approval", "Purchase Order", {"docstatus": 0, "workflow_state": "Pending Approval"},
 		"/desk/purchase-order?workflow_state=Pending%20Approval"),
+	("RFQ revoke requests to approve", "Request for Quotation", {"docstatus": 1, "bd_revoke_status": "Requested"},
+		"/desk/request-for-quotation?docstatus=1&bd_revoke_status=Requested"),
 	("RFQs past their deadline", "Request for Quotation", {"docstatus": 1, "bd_submission_deadline": ["<", "__today__"]},
 		"/desk/request-for-quotation?docstatus=1"),
 	("Quotation comparisons to finish / approve", "BD Quotation Comparison", {"docstatus": 0},

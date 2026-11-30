@@ -772,6 +772,10 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 .bd-tk-chip b{color:var(--bd-accent)}
 .bd-tk-person{display:inline-flex;align-items:center;gap:6px;color:var(--bd-text)}`;
 	const TK_FILTERS = [["all", "All"], ["Overdue", "Overdue"], ["Today", "Today"], ["week", "This week"]];
+	// live updates (bd_live.js): reload the task board when a new notification arrives
+	window.bd_home_refresh_tasks = () => {
+		document.querySelectorAll(".bd-tasks-host").forEach((h) => { const home = h.closest(".bd-home") || h.parentElement; if (home && h.isConnected) load_tasks(home); });
+	};
 	function load_tasks(home) {
 		const host = home.querySelector(".bd-tasks-host");
 		if (!host) return;
@@ -1474,7 +1478,7 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 			</div>` : ""}
 			${cfg.tab ? `<div class="bd-wsx-live" hidden>
 				<div class="bd-tab-head"><div class="bd-section-label">${esc(__(dash ? "Big Daddy at a glance" : "At a glance"))}</div>
-					${DASH[cfg.tab] ? `<a class="bd-link" href="/desk/${esc(DASH[cfg.tab])}">${esc(__("Open full dashboard"))} &rarr;</a>` : ""}</div>
+					${DASH[cfg.tab] && (!frappe.workspaces || frappe.workspaces[DASH[cfg.tab]]) ? `<a class="bd-link" href="/desk/${esc(DASH[cfg.tab])}">${esc(__("Open full dashboard"))} &rarr;</a>` : ""}</div>
 				<div class="bd-tab-cards">${placeholder_cards(4)}</div>
 				<div class="bd-grid12"><div class="bd-skel" style="grid-column: span 12"></div></div>
 			</div>` : ""}

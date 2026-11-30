@@ -303,11 +303,11 @@ add_to_apps_screen = [
 app_include_css = ["bigdaddy_theme.bundle.css"]
 # plain static file (no build step); bump ?v= when it changes so browsers fetch the new copy
 app_include_js = [
-	"/assets/bigdaddy_hospitality/js/bd_home.js?v=72",
+	"/assets/bigdaddy_hospitality/js/bd_home.js?v=73",
 	"/assets/bigdaddy_hospitality/js/bd_item_tax.js?v=2",
 	"/assets/bigdaddy_hospitality/js/bd_print_fix.js?v=3",
 	"/assets/bigdaddy_hospitality/js/bd_composer.js?v=12",  # e-mail composer without Email Account access
-	"/assets/bigdaddy_hospitality/js/bd_assign.js?v=2",  # Assign on procurement docs: Purchase Head / Manager
+	"/assets/bigdaddy_hospitality/js/bd_assign.js?v=3",  # Assign on procurement docs: Purchase Head / Manager
 ]
 web_include_css = ["bigdaddy_login.bundle.css"]
 web_include_js = ["bigdaddy_login.bundle.js"]
@@ -480,6 +480,9 @@ _bd_add("Comment", "before_insert", f"{_P}.approvals.comment_before_insert")  # 
 _bd_add("Comment", "after_insert", f"{_P}.approvals.comment_after_insert")  # tell approvers / the requester
 after_migrate.append(f"{_E}.after_migrate")
 after_migrate.append("bigdaddy_hospitality.overrides.composer.scope_templates")  # templates per document type
+# RFQ revoke (30 Nov 2026): executives ask, the Purchase Head approves; cancelling an RFQ is the Purchase Head's
+_bd_add("Request for Quotation", "before_cancel", f"{_P}.rfq_revoke.before_cancel")
+after_migrate.append(f"{_P}.rfq_revoke.after_migrate")
 override_whitelisted_methods = {
 	"erpnext.buying.doctype.supplier_quotation.supplier_quotation.make_quotation": f"{_E}.make_quotation",
 	# "Use template" in New Email: BD templates use {{ doc.* }} (see overrides/composer.py)
@@ -491,3 +494,36 @@ override_whitelisted_methods = {
 doctype_list_js = {"Request for Quotation": "public/js/bd_rfq_list.js"}
 jinja["methods"].append(f"{_P}.print_formats.bd_doc_header")
 jinja["methods"].append(f"{_P}.print_formats.bd_supplier_name")
+
+# ---- client meeting, 30 Nov 2026 (procurement) ---------------------------------------------------------
+# purchase category (timelines) and sub-department on requisitions
+_bd_add("Material Request", "validate", f"{_P}.categories.mr_validate")
+after_migrate.append(f"{_P}.categories.after_migrate")
+# an assigned requisition is processed only by its assignee(s) (or the Purchase Head)
+for _dt in ("Request for Quotation", "Supplier Quotation", "Purchase Order", "BD Quotation Comparison"):
+	_bd_add(_dt, "validate", f"{_P}.ownership.guard")
+	_bd_add(_dt, "before_cancel", f"{_P}.ownership.guard")
+# Stop / Re-open a requisition: Purchase Head only, with a reason on the timeline
+override_whitelisted_methods["erpnext.stock.doctype.material_request.material_request.update_status"] = \
+	f"{_P}.ownership.update_status"
+# Purchase Order straight from a requisition: flagged "Comparison Bypassed", reason required to submit
+_bd_add("Purchase Order", "validate", f"{_P}.direct_po.po_validate")
+_bd_add("Purchase Order", "before_submit", f"{_P}.direct_po.po_before_submit")
+_bd_add("Purchase Order", "after_insert", f"{_P}.direct_po.po_after_insert")
+after_migrate.append(f"{_P}.direct_po.after_migrate")
+# department heads open their own dashboard (the Purchase Head could not open the Purchase Dashboard)
+after_migrate.append("bigdaddy_hospitality.setup.dashboard.open_dashboards")
+# live notifications without a page refresh, and a large pop-up for new ones
+app_include_js.append("/assets/bigdaddy_hospitality/js/bd_live.js?v=3")
+# tasks: only the Purchase Head assigns or changes them; the assignee can only mark theirs complete (30 Nov 2026)
+_bd_add("ToDo", "validate", f"{_P}.assignments.todo_guard")
+_bd_add("ToDo", "on_trash", f"{_P}.assignments.todo_on_trash")
+# requisition list: "Purchase Requisition" / "Material Indent" instead of "Material Request"
+doctype_list_js["Material Request"] = "public/js/bd_mr_list.js"
+# Purchase Control Tower (migrated from the client's workbook): the "today" based figures move every night
+scheduler_events.setdefault("daily", []).append(
+	"bigdaddy_hospitality.big_daddy_hospitality.doctype.bd_control_tower_po.bd_control_tower_po.refresh_daily")
+after_migrate.append("bigdaddy_hospitality.migration.control_tower.add_sidebar_links")
+# Task (ToDo) form: no Color; the assignee can only mark a procurement task complete (1 Dec 2026)
+doctype_js["ToDo"] = "public/js/bd_todo.js"
+after_migrate.append("bigdaddy_hospitality.procurement.assignments.hide_todo_color")

@@ -248,8 +248,14 @@ def po_on_update(doc, method=None):
 
 def po_on_submit(doc, method=None):
 	me = frappe.session.user
-	notify([u for u in [doc.owner] + users_with_roles("Purchase User") if u != me],
-		_("Approved: {0}. Ready to receive and bill.").format(_po_label(doc)), doc)
+	# the order's own people (owner, assignees, the requisitions' assignees) and the store, not every purchase user
+	from bigdaddy_hospitality.procurement.assignments import open_task_users
+	from bigdaddy_hospitality.procurement.ownership import people_on, source_requisitions
+
+	users = set(people_on(doc.doctype, doc.name, doc))
+	for mr in source_requisitions(doc):
+		users |= set(open_task_users("Material Request", mr))
+	notify([u for u in users if u != me], _("Approved: {0}. Ready to receive and bill.").format(_po_label(doc)), doc)
 
 
 # ---- Credit note against a Purchase Bill ----------------------------------------------------------

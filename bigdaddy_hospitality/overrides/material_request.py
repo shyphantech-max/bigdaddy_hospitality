@@ -94,7 +94,11 @@ def on_submit(doc, method=None):
 		msg = _("Purchase Requisition {0} approved").format(doc.name)
 		if pos:
 			msg += ". " + _("Draft Purchase Order(s): {0}").format(", ".join(pos))
-		notify(users_with_roles("Purchase User", "Purchase Manager") + [doc.bd_requested_by, doc.owner], msg, doc)
+		# only the people it concerns (client, 30 Nov): the Purchase Head assigns it, the requester follows it;
+		# executives hear about it when it is assigned to them
+		from bigdaddy_hospitality.procurement.ownership import purchase_heads
+
+		notify(purchase_heads() + [doc.bd_requested_by, doc.owner], msg, doc)
 
 
 def on_cancel(doc, method=None):
@@ -122,7 +126,11 @@ def auto_create_purchase_orders(doc) -> list[str]:
 			indicator="orange")
 	if not rows:
 		return []
-	pos = make_purchase_orders_by_supplier(doc.name, rows)
+	frappe.flags.bd_auto_po = True  # flagged "Comparison Bypassed" with the automatic reason (procurement.direct_po)
+	try:
+		pos = make_purchase_orders_by_supplier(doc.name, rows)
+	finally:
+		frappe.flags.bd_auto_po = False
 	frappe.msgprint(_("Draft Purchase Order(s) created: {0}").format(
 		", ".join(get_link_to_form("Purchase Order", p) for p in pos)), indicator="green")
 	return pos

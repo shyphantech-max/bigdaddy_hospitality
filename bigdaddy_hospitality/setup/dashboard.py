@@ -17,6 +17,14 @@ MODULE = "Big Daddy Hospitality"
 WORKSPACE = "Management Dashboard"
 # who sees the workspace: GM and Finance Head hold Analytics; IT/Administrator hold System Manager
 WORKSPACE_ROLES = ["System Manager", "Analytics"]
+# each department head opens their own dashboard too (client, 30 Nov: the Purchase Head could not open it);
+# the cards and charts still show only what the user's own permissions allow
+DASHBOARD_ROLES = {
+	"Purchase Dashboard": ["BD Purchase Head", "Purchase Manager"],
+	"Stores Dashboard": ["BD Store Head", "Stock Manager"],
+	"Finance Dashboard": ["Accounts Manager", "BD Finance Approver"],
+	"Sales Dashboard": ["Sales Manager"],
+}
 
 # brand palette for pie / donut charts (Frappe's default is a single blue family)
 BRAND_COLORS = json.dumps({"colors": ["#452f78", "#d3ad3c", "#a24eea", "#2e86c1", "#1e8449", "#e67e22",
@@ -374,7 +382,7 @@ def _upsert_workspace(name, content, force):
 		custom_blocks=[{"custom_block_name": TABS_BLOCK, "label": _label(TABS_BLOCK)}],
 		shortcuts=[{"type": "Report", "link_to": r, "label": r, "report_ref_doctype":
 			frappe.db.get_value("Report", r, "ref_doctype")} for r in content["reports"]],
-		roles=[{"role": r} for r in WORKSPACE_ROLES],
+		roles=[{"role": r} for r in WORKSPACE_ROLES + DASHBOARD_ROLES.get(name, [])],
 	)
 	if frappe.db.exists("Workspace", name):
 		doc = frappe.get_doc("Workspace", name)
@@ -495,3 +503,18 @@ def setup_home_profiles(force: bool = False) -> list[str]:
 	frappe.cache.delete_value("bd_home_profiles")
 	frappe.db.commit()
 	return names
+
+
+def open_dashboards():
+	"""after_migrate: add the department roles to the existing dashboard workspaces (layout and UI edits are kept)."""
+	for name, roles in DASHBOARD_ROLES.items():
+		if not frappe.db.exists("Workspace", name):
+			continue
+		doc = frappe.get_doc("Workspace", name)
+		have = {r.role for r in doc.roles}
+		missing = [r for r in roles if r not in have and frappe.db.exists("Role", r)]
+		if not missing:
+			continue
+		for r in missing:
+			doc.append("roles", {"role": r})
+		doc.save(ignore_permissions=True)

@@ -1,0 +1,44 @@
+{
+ "add_total_row": 1,
+ "columns": [],
+ "creation": "2026-11-30 23:59:00.000000",
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": [],
+ "idx": 0,
+ "is_standard": "Yes",
+ "letterhead": null,
+ "modified": "2026-11-30 23:59:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "BD Purchase Control Tower",
+ "owner": "Administrator",
+ "prepared_report": 0,
+ "ref_doctype": "BD Control Tower PO",
+ "report_name": "BD Purchase Control Tower",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "BD Purchase Head"
+  },
+  {
+   "role": "Purchase Manager"
+  },
+  {
+   "role": "BD Purchase Executive"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Auditor"
+  }
+ ]
+}
