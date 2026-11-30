@@ -83,6 +83,11 @@ a.bd-card:hover, a.bd-card:focus-visible { border-color: var(--bd-accent); text-
 /* both columns end level: the last card in each column takes up the remaining height */
 .bd-right .bd-recent { flex: 1; }
 .bd-left .bd-modules { flex: 1; grid-auto-rows: 1fr; }
+/* the left column (trend + links) sets the height; recent activity fills what is left and scrolls, so link cards never stretch into empty space */
+@media (min-width: 1001px) {
+	.bd-body:has(> .bd-left .bd-trend:not([hidden])):has(> .bd-left .bd-modules) > .bd-right { height: 0; min-height: 100%; }
+	.bd-body:has(> .bd-left .bd-trend:not([hidden])):has(> .bd-left .bd-modules) > .bd-right .bd-recent { flex: 1 1 0; min-height: 200px; overflow-y: auto; }
+}
 /* dashboards (workspaces): the grey canvas always reaches the bottom of the screen */
 #page-Workspaces .layout-main-section-wrapper, #page-Workspaces .layout-main-section { min-height: calc(100vh - 49px); }
 .bd-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -221,6 +226,22 @@ body.bd-dper-on #page-Workspaces .ce-block:has(.dashboard-widget-box) { display:
 	text-transform: uppercase; color: var(--bd-muted); }
 .bd-wsx-on #page-Workspaces .number-widget-box .number { font-size: 22px; font-weight: 700; color: var(--bd-text); }
 .bd-wsx-on #page-Workspaces .dashboard-widget-box .widget-title { font-size: 14px; font-weight: 600; color: var(--bd-text); }
+/* workspace blocks line up with the Big Daddy cards above: same edges, same 16px gaps */
+.bd-wsx-on #page-Workspaces .layout-main-section:not(.edit-mode) .codex-editor__redactor { margin-left: -8px !important; margin-right: -8px !important; }
+.bd-wsx-on #page-Workspaces .layout-main-section:not(.edit-mode) .codex-editor__redactor > .ce-block > .ce-block__content { padding: 8px !important; }
+/* link cards: every row filled; a long list goes full width in columns */
+@media (min-width: 992px) {
+	.bd-wsx-on #page-Workspaces .ce-block.bd-lk-3 { flex: 0 0 25% !important; max-width: 25% !important; }
+	.bd-wsx-on #page-Workspaces .ce-block.bd-lk-4 { flex: 0 0 33.3333% !important; max-width: 33.3333% !important; }
+	.bd-wsx-on #page-Workspaces .ce-block.bd-lk-6 { flex: 0 0 50% !important; max-width: 50% !important; }
+	.bd-wsx-on #page-Workspaces .ce-block.bd-lk-12 { flex: 0 0 100% !important; max-width: 100% !important; }
+}
+@media (min-width: 992px) and (max-width: 1199px) {
+	.bd-wsx-on #page-Workspaces .ce-block.bd-lk-3 { flex: 0 0 50% !important; max-width: 50% !important; }
+}
+@media (min-width: 992px) {
+	.bd-wsx-on #page-Workspaces .ce-block.bd-lk-wide .links-widget-box .widget-body { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 32px; align-items: start; }
+}
 @media (max-width: 700px) { .bd-wsx .bd-hero { padding: 20px; } .bd-wsx .bd-hero-emblem { display: none; } }
 .bd-dbx .bd-kpi-value.neg { color: var(--bd-red); }
 .bd-dbx-fy { font-size: 12px; color: var(--bd-subtle); }
@@ -717,7 +738,7 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 
 	// ---------- task board (my tasks; the team view for the Purchase Head) ----------
 	const TK_CSS = `
-.bd-tk-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:12px}
+.bd-tk-stats{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}.bd-tk-stats>*{flex:1 1 140px;min-width:0}
 .bd-tk-stat{padding:14px 16px;cursor:pointer}.bd-tk-stat:hover{border-color:var(--bd-accent)}
 .bd-tk-stat .n{font-size:24px;font-weight:650;line-height:1.15;color:var(--bd-text)}.bd-tk-stat .l{font-size:12px;color:var(--bd-subtle);margin-top:2px}
 .bd-tk-stat.red .n{color:#d64545}.bd-tk-stat.amber .n{color:#d9822b}.bd-tk-stat.green .n{color:#1e8449}.bd-tk-stat.violet .n{color:var(--bd-accent)}
@@ -846,19 +867,19 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 				${(d.mine || []).length ? my_card("bd-tk-s7") : ""}
 				<div class="bd-card bd-panel ${(d.mine || []).length ? "bd-tk-s5" : "bd-tk-s7"}">${panel_head(__("Assigned vs completed"), `<span class="bd-panel-sub">${esc(__("Last 6 weeks"))}</span>`)}<div class="bd-tk-chart">${weeks}
 					<div class="bd-tk-chips">${t.by_doc.map((b) => `<span class="bd-tk-chip"><b>${b.count}</b> ${esc(b.label)}</span>`).join("")}</div></div></div>
+				${(d.mine || []).length ? "" : `<div class="bd-card bd-panel bd-tk-s5">${panel_head(__("Open work by stage"), `<span class="bd-panel-sub">${esc(__("{0} open", [s.open]))}</span>`)}
+					${t.by_doc.length ? `<ul class="bd-tk-list">${t.by_doc.map((b) => `<li class="bd-tk-row"><div class="bd-tk-main"><b>${esc(b.label)}</b>
+						<div class="bd-tk-load" style="margin-top:6px"><i style="width:${(100 * b.count) / Math.max(1, s.open)}%;background:var(--bd-accent)"></i></div></div>
+						<span class="bd-tk-due">${b.count}</span></li>`).join("")}</ul>` : empty(__("No open work."))}
+					<div class="bd-tk-chips" style="margin-top:auto;padding-top:12px"><span class="bd-tk-chip"><b>${s.week}</b> ${esc(__("due this week"))}</span>
+						<span class="bd-tk-chip"><b>${s.unassigned}</b> ${esc(__("waiting for an owner"))}</span></div></div>`}
 				${(t.suppliers_pending || []).length ? `<div class="bd-card bd-panel bd-tk-s12">${panel_head(__("Suppliers to approve"), `<span class="bd-panel-sub">${esc(__("{0} waiting · added from RFQs", [t.suppliers_pending.length]))}</span>`)}
 					<ul class="bd-tk-list">${t.suppliers_pending.map((p) => `<li class="bd-tk-row"><span class="bd-tk-dot Medium"></span>
 						<div class="bd-tk-main"><a href="${esc(frappe.utils.get_form_link("Supplier", p.name))}">${esc(p.supplier_name)}</a>
 						<div class="bd-tk-sub">${esc(__("Added by {0}", [p.added_by]))}${p.from ? ` · ${esc(p.from)}` : ""}${p.email ? ` · ${esc(p.email)}` : ""}${p.mobile ? ` · ${esc(p.mobile)}` : ""}</div></div>
 						<span class="bd-tk-due">${esc(frappe.datetime.str_to_user(p.creation).slice(0, 16))}</span>
 						<span class="bd-tk-acts"><button class="btn btn-xs btn-primary" data-sup-ok="${esc(p.name)}">${esc(__("Approve"))}</button>
-						<button class="btn btn-xs btn-default" data-sup-no="${esc(p.name)}">${esc(__("Reject"))}</button></span></li>`).join("")}</ul></div>` : ""}
-				${(d.mine || []).length ? "" : `<div class="bd-card bd-panel bd-tk-s5">${panel_head(__("Open work by stage"), `<span class="bd-panel-sub">${esc(__("{0} open", [s.open]))}</span>`)}
-					${t.by_doc.length ? `<ul class="bd-tk-list">${t.by_doc.map((b) => `<li class="bd-tk-row"><div class="bd-tk-main"><b>${esc(b.label)}</b>
-						<div class="bd-tk-load" style="margin-top:6px"><i style="width:${(100 * b.count) / Math.max(1, s.open)}%;background:var(--bd-accent)"></i></div></div>
-						<span class="bd-tk-due">${b.count}</span></li>`).join("")}</ul>` : empty(__("No open work."))}
-					<div class="bd-tk-chips" style="margin-top:auto;padding-top:12px"><span class="bd-tk-chip"><b>${s.week}</b> ${esc(__("due this week"))}</span>
-						<span class="bd-tk-chip"><b>${s.unassigned}</b> ${esc(__("waiting for an owner"))}</span></div></div>`}</div>`;
+						<button class="btn btn-xs btn-default" data-sup-no="${esc(p.name)}">${esc(__("Reject"))}</button></span></li>`).join("")}</ul></div>` : ""}</div>`;
 		}
 		host.innerHTML = html;
 		host.querySelectorAll(".bd-tk-seg button").forEach((b) => b.addEventListener("click", () => render_tasks(home, host, d, b.dataset.f)));
@@ -2005,6 +2026,47 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 		else if (e.key === "F9") { e.preventDefault(); print_kot(); }
 	});
 
+	// Workspace link cards: ERPNext puts them three to a row, so 5 cards leave a hole and one long list
+	// stretches its whole row. A long list (first or last of the run) goes full width in columns; the rest share rows evenly.
+	function balance_ws_links() {
+		const main = document.querySelector("#page-Workspaces .layout-main-section");
+		const red = main && main.querySelector(".codex-editor__redactor");
+		if (!red) return;
+		const blocks = [...red.children].filter((b) => b.classList.contains("ce-block"));
+		const LK = ["bd-lk-3", "bd-lk-4", "bd-lk-6", "bd-lk-12", "bd-lk-wide"];
+		const on = document.body.classList.contains("bd-wsx-on") && !main.classList.contains("edit-mode");
+		const plan = new Map();
+		if (on) {
+			let run = [];
+			const flush = () => {
+				if (run.length > 1) {
+					const n = run.map((b) => b.querySelectorAll(".link-item").length);
+					const order = [...n].sort((a, b) => b - a);
+					let rest = run;
+					if (order[0] >= 8 && order[0] >= 2 * order[1]) {
+						const i = n.indexOf(order[0]);
+						if (i === 0 || i === run.length - 1) {
+							plan.set(run[i], ["bd-lk-12", "bd-lk-wide"]);
+							rest = run.filter((_, j) => j !== i);
+						}
+					}
+					const k = rest.length;
+					const rows = k <= 4 ? [k] : k % 3 === 0 ? Array(k / 3).fill(3) : k % 4 === 0 ? Array(k / 4).fill(4)
+						: k % 3 === 2 ? [...Array((k - 2) / 3).fill(3), 2] : [...Array((k - 4) / 3).fill(3), 4];
+					let at = 0;
+					rows.forEach((r) => { for (let j = 0; j < r; j++) plan.set(rest[at++], ["bd-lk-" + 12 / r]); });
+				}
+				run = [];
+			};
+			blocks.forEach((b) => (b.querySelector(".links-widget-box") ? run.push(b) : flush()));
+			flush();
+		}
+		blocks.forEach((b) => {
+			const want = plan.get(b) || [];
+			LK.forEach((c) => { if (b.classList.contains(c) !== want.includes(c)) b.classList.toggle(c, want.includes(c)); });
+		});
+	}
+
 	function ensure() {
 		if (!document.getElementById(STYLE_ID)) {
 			const s = document.createElement("style");
@@ -2015,6 +2077,7 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 		enhance_dashboards();
 		enhance_dashboard_period();
 		enhance_erp_pages();
+		balance_ws_links();
 		enhance_pos();
 		enhance_pos_receipt();
 		enhance_pos_extras();
