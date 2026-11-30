@@ -1,0 +1,269 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "autoname": "VC-.#####",
+ "creation": "2026-12-01 02:00:00.000000",
+ "description": "Vendor contracts and agreements (period, items / services covered, in use), migrated from the MDLR Group contract list. Rate contracts with item rates stay in BD Rate Contract.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "contract_section",
+  "supplier",
+  "vendor_name",
+  "contract_no",
+  "company",
+  "scope",
+  "cb_contract",
+  "status",
+  "valid_from",
+  "valid_till",
+  "days_left",
+  "in_use",
+  "scope_section",
+  "category",
+  "contract_type",
+  "items_covered",
+  "cb_scope",
+  "contract_by",
+  "contract_by_user",
+  "alternate_vendor",
+  "remarks",
+  "source_section",
+  "import_batch",
+  "cb_source",
+  "source_row"
+ ],
+ "fields": [
+  {
+   "fieldname": "contract_section",
+   "fieldtype": "Section Break",
+   "label": "Contract"
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Vendor",
+   "options": "Supplier",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "vendor_name",
+   "fieldtype": "Data",
+   "label": "Vendor Name",
+   "fetch_from": "supplier.supplier_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "contract_no",
+   "fieldtype": "Data",
+   "label": "Contract No.",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "scope",
+   "fieldtype": "Select",
+   "label": "Scope",
+   "options": "Unit\nGroup\nCorporate",
+   "default": "Unit",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cb_contract",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Active\nExpiring Soon\nUpcoming\nExpired\nNot in use",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "label": "Valid From"
+  },
+  {
+   "fieldname": "valid_till",
+   "fieldtype": "Date",
+   "label": "Valid Till",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "days_left",
+   "fieldtype": "Int",
+   "label": "Days Left",
+   "read_only": 1
+  },
+  {
+   "fieldname": "in_use",
+   "fieldtype": "Select",
+   "label": "In Use",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "scope_section",
+   "fieldtype": "Section Break",
+   "label": "What it covers"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Data",
+   "label": "Category",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "contract_type",
+   "fieldtype": "Data",
+   "label": "Contract Type",
+   "description": "e.g. Food, Non-Food, Beverages, Engg / IT"
+  },
+  {
+   "fieldname": "items_covered",
+   "fieldtype": "Small Text",
+   "label": "Items / Services Covered"
+  },
+  {
+   "fieldname": "cb_scope",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "contract_by",
+   "fieldtype": "Data",
+   "label": "Contract By"
+  },
+  {
+   "fieldname": "contract_by_user",
+   "fieldtype": "Link",
+   "label": "Contract By (user)",
+   "options": "User"
+  },
+  {
+   "fieldname": "alternate_vendor",
+   "fieldtype": "Data",
+   "label": "Vendor Used Instead",
+   "depends_on": "eval:doc.in_use=='No'",
+   "description": "When the contract is not in use: who is supplying instead"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "source_section",
+   "fieldtype": "Section Break",
+   "label": "Source",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "import_batch",
+   "fieldtype": "Data",
+   "label": "Imported From",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_source",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "source_row",
+   "fieldtype": "Data",
+   "label": "Workbook Row",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-01 02:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "BD Vendor Contract",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "System Manager",
+   "create": 1,
+   "write": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "BD Purchase Head",
+   "create": 1,
+   "write": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "Purchase Manager",
+   "create": 1,
+   "write": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "BD Purchase Executive"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "Purchase User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "Accounts Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "role": "Auditor"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "vendor_name,contract_no,category",
+ "show_title_field_in_link": 1,
+ "sort_field": "valid_till",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "vendor_name",
+ "track_changes": 1
+}

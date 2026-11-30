@@ -74,6 +74,10 @@ def is_pr(doc) -> bool:
 def mr_validate(doc, method=None):
 	if not features_enabled() or doc.docstatus == 2:
 		return
+	if frappe.flags.get("bd_migration"):  # historical requisitions (Control Tower migration): no live-entry rules
+		_sync_specs(doc) if is_pr(doc) else None
+		_estimate(doc) if is_pr(doc) else None
+		return
 	no_repeat_items(doc)
 	if not is_pr(doc):
 		if doc.get("bd_specifications"):

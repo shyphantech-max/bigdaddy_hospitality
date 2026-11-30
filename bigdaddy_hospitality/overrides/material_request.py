@@ -81,6 +81,8 @@ def validate(doc, method=None):
 
 def on_submit(doc, method=None):
 	refresh_indent_status(doc.name)
+	if frappe.flags.get("bd_migration"):  # migrated history: no alerts, no automatic Purchase Orders
+		return
 	if procurement_enabled():
 		return  # procurement.requisition.on_submit notifies; approval never creates Purchase Orders
 	if doc.bd_requisition_type == "Material Indent":

@@ -22,7 +22,7 @@ class BDControlTowerPO(Document):
 
 def compute(doc, today=None):
 	today = getdate(today or nowdate())
-	if doc.invoice_value not in (None, ""):
+	if flt(doc.invoice_value) > 0:  # an empty Currency field reads back as 0: that is "no invoice yet"
 		doc.outstanding_amount = max(0, flt(doc.invoice_value) - flt(doc.advance_paid))
 	# no invoice value yet: an amount typed in by hand (as in the workbook) is kept
 	due = getdate(doc.payment_due_date) if doc.payment_due_date else None

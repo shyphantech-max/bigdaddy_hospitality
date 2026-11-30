@@ -315,25 +315,49 @@ def run(path: str, dry_run: int = 0) -> dict:
 
 # ---------------------------------------------------------------------------------------------- sidebar
 def add_sidebar_links() -> bool:
-	"""Procurement (Buying) sidebar: a "Control Tower" group (dashboard, PO register, PR register) before
-	Tenders & Contracts. Site layer only; re-runnable."""
+	"""Procurement (Buying) sidebar: the Control Tower is part of Procurement, not a group of its own (client,
+	1 Dec 2026). Its registers and report sit in the Reports group; the dashboard is the Purchase Dashboard.
+	Groups open in their own panel (the › arrow), like Reports / Items / Setup. Site layer only; re-runnable."""
 	from frappe.desk.doctype.custom_sidebar.custom_sidebar import _save_customization, layer_arrangement
 
 	if not frappe.db.exists("Sidebar", "Buying"):
 		return False
 	rows = layer_arrangement("Buying", None)
-	if any(r.get("type") == "Section Break" and r.get("label") == "Control Tower" for r in rows):
+	before = [dict(r) for r in rows]
+	# 1. drop the separate "Control Tower" group and its links
+	out, skipping = [], False
+	for r in rows:
+		if r.get("type") == "Section Break":
+			skipping = r.get("label") == "Control Tower"
+			if skipping:
+				continue
+		elif skipping and r.get("child"):
+			continue
+		else:
+			skipping = False
+		out.append(r)
+	rows = out
+	for r in rows:
+		if r.get("type") == "Section Break" and r.get("label") == "Tenders & Contracts":
+			r.update(keep_closed=1, open_in_new_tab=0)
+	# 2. the Purchase Dashboard (with the Control Tower in it) right under Home
+	if not any(r.get("link_type") == "Workspace" and r.get("link_to") == "Purchase Dashboard" for r in rows) and \
+			frappe.db.exists("Workspace", "Purchase Dashboard"):
+		home = next((i for i, r in enumerate(rows) if r.get("type") == "Link" and r.get("link_type") == "Workspace" and r.get("link_to") == "Buying"), 0)
+		rows.insert(home + 1, {"type": "Link", "label": "Dashboard", "link_type": "Workspace", "link_to": "Purchase Dashboard", "child": 0,
+			"icon": "layout-dashboard", "collapsible": 1, "added": 1, "hidden": 0})
+	# 3. the registers and the report inside Reports, first
+	at = next((i for i, r in enumerate(rows) if r.get("type") == "Section Break" and r.get("label") == "Reports"), None)
+	if at is not None:
+		have = {(r.get("link_type"), r.get("link_to")) for r in rows}
+		link = lambda label, lt, to: {"type": "Link", "label": label, "link_type": lt, "link_to": to, "child": 1, "collapsible": 1,
+			"added": 1, "hidden": 0}
+		add = [x for x in (link("PO Tracker (Control Tower)", "DocType", "BD Control Tower PO"),
+			link("PR Register", "DocType", "BD Control Tower PR"), link("Control Tower Report", "Report", "BD Purchase Control Tower"))
+			if (x["link_type"], x["link_to"]) not in have]
+		rows[at + 1:at + 1] = add
+	if rows == before:
 		return False
-	at = next((i for i, r in enumerate(rows) if r.get("type") == "Section Break"), len(rows))
-	link = lambda label, lt, to: {"type": "Link", "label": label, "link_type": lt, "link_to": to, "child": 1, "collapsible": 1,
-		"added": 1, "hidden": 0}
-	rows[at:at] = [
-		{"type": "Section Break", "label": "Control Tower", "link_type": "DocType", "child": 0, "icon": "radar", "collapsible": 1,
-			"indent": 1, "added": 1, "hidden": 0},
-		link("Control Tower Dashboard", "Report", "BD Purchase Control Tower"),
-		link("PO Control Tower", "DocType", "BD Control Tower PO"),
-		link("PR Register", "DocType", "BD Control Tower PR"),
-	]
 	_save_customization("Buying", rows, user=None)
 	frappe.clear_cache()
 	frappe.db.commit()
@@ -345,6 +369,7 @@ def setup() -> dict:
 	for dt in ("bd_control_tower_po", "bd_control_tower_pr"):
 		frappe.reload_doc("big_daddy_hospitality", "doctype", dt)
 	frappe.reload_doc("big_daddy_hospitality", "report", "bd_purchase_control_tower")
+	frappe.reload_doc("big_daddy_hospitality", "page", "purchase_control_tower")
 	return {"sidebar": add_sidebar_links()}
 
 

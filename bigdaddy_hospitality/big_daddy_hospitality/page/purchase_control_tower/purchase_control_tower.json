@@ -1,0 +1,28 @@
+{
+ "content": null,
+ "creation": "2026-12-01 01:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "radar",
+ "idx": 0,
+ "modified": "2026-12-01 01:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Big Daddy Hospitality",
+ "name": "purchase-control-tower",
+ "owner": "Administrator",
+ "page_name": "purchase-control-tower",
+ "roles": [
+  {"role": "System Manager"},
+  {"role": "BD Purchase Head"},
+  {"role": "Purchase Manager"},
+  {"role": "BD Purchase Executive"},
+  {"role": "Accounts Manager"},
+  {"role": "Accounts User"},
+  {"role": "Auditor"}
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Purchase Control Tower"
+}

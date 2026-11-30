@@ -414,6 +414,7 @@ def _tabs_script():
 	tabs = json.dumps([[name, tab] for name, tab, _, _ in DASHBOARDS])
 	return """
 const TABS = %s;
+const PAGE_TABS = [];  // the Control Tower now sits inside the Purchase Dashboard (1 Dec 2026)
 const nav = root_element.querySelector(".bd-tabs");
 const render = () => {
 	const current = (frappe.get_route() || [])[1];
@@ -428,6 +429,16 @@ const render = () => {
 		b.textContent = __(label);
 		if (name === current) b.setAttribute("aria-current", "page");
 		b.addEventListener("click", () => { if (name !== current) frappe.set_route(slug); });
+		nav.appendChild(b);
+	}
+	// pages that are dashboards too (Purchase Control Tower), for the users allowed to open them
+	for (const [route, label] of PAGE_TABS) {
+		if (!(frappe.boot.allowed_pages || []).includes(route)) continue;
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "bd-tab";
+		b.textContent = __(label);
+		b.addEventListener("click", () => frappe.set_route(route));
 		nav.appendChild(b);
 	}
 };

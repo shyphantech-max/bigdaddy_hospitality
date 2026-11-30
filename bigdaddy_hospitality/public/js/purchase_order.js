@@ -132,3 +132,33 @@ frappe.ui.form.on("Purchase Order", {
 		},
 	});
 })();
+
+// Purchase Control Tower (1 Dec 2026): jump to this order's Control Tower row (kept in step automatically)
+frappe.ui.form.on("Purchase Order", {
+	refresh(frm) {
+		if (frm.is_new()) return;
+		frappe.xcall("bigdaddy_hospitality.procurement.control_tower_sync.control_tower_of", { doctype: "Purchase Order", name: frm.doc.name })
+			.then((r) => {
+				if (r && r.po) frm.add_custom_button(__("Control Tower"), () => frappe.set_route("Form", "BD Control Tower PO", r.po), __("View"));
+			}).catch(() => {});
+	},
+});
+
+// Vendor contract of the supplier (1 Dec 2026): shown on the order, linked to the contract
+frappe.ui.form.on("Purchase Order", {
+	refresh(frm) { bd_po_contract(frm); },
+	supplier(frm) { bd_po_contract(frm); },
+});
+function bd_po_contract(frm) {
+	if (!frm.doc.supplier) return;
+	frappe.xcall("bigdaddy_hospitality.procurement.supplier_links.contract_status", { supplier: frm.doc.supplier }, "GET").then((r) => {
+		if (!r || frm.doc.supplier !== frm.__bd_ct_sup && frm.__bd_ct_sup) return;
+		frm.__bd_ct_sup = frm.doc.supplier;
+		if (r.live) {
+			frm.dashboard.add_indicator(__("Under contract till {0}", [frappe.datetime.str_to_user(r.live.valid_till) || "—"]), r.live.status === "Expiring Soon" ? "orange" : "green");
+			if (!frm.__bd_ct_btn) { frm.add_custom_button(__("Vendor Contract"), () => frappe.set_route("Form", "BD Vendor Contract", r.live.name), __("View")); frm.__bd_ct_btn = 1; }
+		} else if (r.expired && r.expired.length) {
+			frm.dashboard.add_indicator(__("Vendor contract expired"), "red");
+		}
+	}).catch(() => {});
+}

@@ -563,10 +563,15 @@ def home_tasks():
 				"done": sum(1 for t in team if t.status == "Closed" and a <= getdate(t.modified) <= b)})
 		# approved requisitions nobody is working on yet
 		assigned_docs = {t.reference_name for t in open_team if t.reference_type == "Material Request"}
-		approved = frappe.get_list("Material Request", filters={"docstatus": 1, "material_request_type": ["in", ["Purchase", "Manufacture"]],
-			"status": ["in", ["Pending", "Partially Ordered"]]}, fields=["name", "title", "schedule_date", "company", "bd_priority"],
+		pr_filters = {"docstatus": 1, "material_request_type": ["in", ["Purchase", "Manufacture"]],
+			"status": ["in", ["Pending", "Partially Ordered"]]}
+		if frappe.get_meta("Material Request").has_field("bd_register_no"):
+			pr_filters["bd_register_no"] = ["is", "not set"]  # migrated history: already handled by the register's buyers
+		approved = frappe.get_list("Material Request", filters=pr_filters, fields=["name", "title", "schedule_date", "company", "bd_priority"],
 			order_by="schedule_date asc", limit=200)
-		unassigned = [r for r in approved if r.name not in assigned_docs]
+		migrated = set(frappe.get_all("BD Control Tower PR", filters={"import_batch": ["not in", ["", "ERP"]], "material_request": ["is", "set"]},
+			pluck="material_request", distinct=True)) if frappe.db.exists("DocType", "BD Control Tower PR") else set()
+		unassigned = [r for r in approved if r.name not in assigned_docs and r.name not in migrated]
 		by_doc = {}
 		for t in open_team:
 			by_doc[t.reference_type] = by_doc.get(t.reference_type, 0) + 1

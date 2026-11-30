@@ -303,7 +303,7 @@ add_to_apps_screen = [
 app_include_css = ["bigdaddy_theme.bundle.css"]
 # plain static file (no build step); bump ?v= when it changes so browsers fetch the new copy
 app_include_js = [
-	"/assets/bigdaddy_hospitality/js/bd_home.js?v=73",
+	"/assets/bigdaddy_hospitality/js/bd_home.js?v=77",
 	"/assets/bigdaddy_hospitality/js/bd_item_tax.js?v=2",
 	"/assets/bigdaddy_hospitality/js/bd_print_fix.js?v=3",
 	"/assets/bigdaddy_hospitality/js/bd_composer.js?v=12",  # e-mail composer without Email Account access
@@ -433,7 +433,8 @@ for _dt in ("Custom Field", "Property Setter", "Workflow", "Workflow State", "Wo
 for _dt in ("Version", "Activity Log", "Access Log"):
 	_bd_add(_dt, "validate", f"{_P}.audit.protect_logs")
 
-naming_series_variables = {"BDCO": f"{_P}.naming.parse_bdco", "BDFY": f"{_P}.naming.parse_bdfy"}
+naming_series_variables = {"BDCO": f"{_P}.naming.parse_bdco", "BDFY": f"{_P}.naming.parse_bdfy",
+	"BDSF": f"{_P}.naming.parse_bdsf"}  # BDSF: company short form (Purchase Requisition numbers)
 permission_query_conditions = {
 	"Material Request": f"{_P}.requisition.mr_conditions",
 	"BD Procurement Task": f"{_P}.assignment.task_conditions",
@@ -527,3 +528,28 @@ after_migrate.append("bigdaddy_hospitality.migration.control_tower.add_sidebar_l
 # Task (ToDo) form: no Color; the assignee can only mark a procurement task complete (1 Dec 2026)
 doctype_js["ToDo"] = "public/js/bd_todo.js"
 after_migrate.append("bigdaddy_hospitality.procurement.assignments.hide_todo_color")
+# Purchase Control Tower <-> ERP kept in step (1 Dec 2026): POs, requisitions, receipts, bills and payments
+_CTS = "bigdaddy_hospitality.procurement.control_tower_sync"
+_bd_add("Purchase Order", "on_change", f"{_CTS}.po_event")
+_bd_add("Material Request", "on_change", f"{_CTS}.mr_event")
+for _dt in ("Purchase Receipt", "Purchase Invoice", "Payment Entry"):
+	_bd_add(_dt, "on_submit", f"{_CTS}.linked_event")
+	_bd_add(_dt, "on_cancel", f"{_CTS}.linked_event")
+scheduler_events.setdefault("daily", []).append(f"{_CTS}.resync_all")
+# form "⋯" menu: no Toggle Sidebar / Reload / Duplicate / Jump to field / Show Links / Undo / Redo / Documentation
+app_include_js.append("/assets/bigdaddy_hospitality/js/bd_form_menu.js?v=1")
+# Purchase Order print in the client's own layout (sample GG/26-27/PO-0537): default for Purchase Orders
+jinja["methods"].append(f"{_P}.po_print.bd_po_print")
+after_migrate.append(f"{_P}.po_print.setup")
+# Purchase Requisition numbers: company short form, e.g. GGHPL-PR-00001 (1 Dec 2026)
+after_migrate.append(f"{_P}.naming.setup_short_forms")
+# no one deletes procurement records: cancel only (1 Dec 2026)
+after_migrate.append(f"{_P}.no_delete.after_migrate")
+# Purchase Control Tower block, mounted inside the Procurement home and the Purchase Dashboard (1 Dec 2026)
+app_include_js.append("/assets/bigdaddy_hospitality/js/bd_control_tower.js?v=7")
+# Vendor contracts (MDLR Group contract list, 1 Dec 2026): daily status, supplier connections, PO indicator
+scheduler_events.setdefault("daily", []).append(
+	"bigdaddy_hospitality.big_daddy_hospitality.doctype.bd_vendor_contract.bd_vendor_contract.refresh_daily")
+override_doctype_dashboards = globals().get("override_doctype_dashboards") or {}
+override_doctype_dashboards["Supplier"] = f"{_P}.supplier_links.supplier_dashboard"
+after_migrate.append("bigdaddy_hospitality.migration.vendors_contracts.setup_sidebar")

@@ -994,3 +994,31 @@ frappe.ui.form.on("Material Request", {
 		}, true, { shortcut: "Ctrl+B", condition: () => !this.frm.is_new() });
 	};
 })();
+
+// Purchase Control Tower (1 Dec 2026): this requisition's lines in the PR register (kept in step automatically)
+frappe.ui.form.on("Material Request", {
+	refresh(frm) {
+		if (frm.is_new() || frm.doc.docstatus !== 1 || !["Purchase", "Manufacture"].includes(frm.doc.material_request_type)) return;
+		frappe.xcall("bigdaddy_hospitality.procurement.control_tower_sync.control_tower_of", { doctype: "Material Request", name: frm.doc.name })
+			.then((r) => {
+				if (r && r.pr_lines) frm.add_custom_button(__("Control Tower"),
+					() => frappe.set_route("List", "BD Control Tower PR", { material_request: frm.doc.name }), __("View"));
+			}).catch(() => {});
+	},
+});
+
+// New Purchase Requisition: show the number it will get (company short form, e.g. GGHPL-PR-00112) next to the title;
+// it changes as soon as another company is chosen (client, 1 Dec 2026).
+(function () {
+	function show(frm) {
+		if (!frm.is_new() || frm.doc.material_request_type !== "Purchase" || !frm.doc.company) return;
+		frappe.xcall("bigdaddy_hospitality.procurement.naming.next_number", { company: frm.doc.company, material_request_type: "Purchase" }, "GET")
+			.then((n) => { if (n && frm.is_new()) frm.page.set_indicator(__("No. on save: {0}", [n]), "blue"); })
+			.catch(() => {});
+	}
+	frappe.ui.form.on("Material Request", {
+		refresh: show,
+		company(frm) { setTimeout(() => show(frm), 50); },
+		material_request_type(frm) { setTimeout(() => show(frm), 50); },
+	});
+})();

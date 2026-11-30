@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
-VIEWS = ("PO Register", "Status Summary", "Buyer-wise", "Department-wise", "Category-wise", "Payment Advice", "Payment Ageing",
+VIEWS = ("PO Register", "Currency-wise", "Status Summary", "Buyer-wise", "Department-wise", "Category-wise", "Payment Advice", "Payment Ageing",
 	"Follow-ups Due", "Overdue Deliveries")
 CLOSED = ("Closed", "Cancelled")
 
@@ -13,8 +13,8 @@ CLOSED = ("Closed", "Cancelled")
 def execute(filters=None):
 	f = frappe._dict(filters or {})
 	view = f.get("view") or "PO Register"
-	cur = f.get("currency") or "INR"
-	cond = {"currency": cur}
+	cur = f.get("currency") or ""
+	cond = {"currency": cur} if cur else {}  # no currency: every order, foreign ones in INR
 	for k in ("company", "buyer_manager", "department", "purchase_category"):
 		if f.get(k):
 			cond[k] = f.get(k)
@@ -24,9 +24,39 @@ def execute(filters=None):
 		cond.setdefault("po_date", None)
 		cond["po_date"] = ["between", [f.from_date, f.to_date]] if f.get("from_date") else ["<=", f.to_date]
 	rows = frappe.get_list("BD Control Tower PO", filters=cond, fields=["*"], order_by="po_date desc, po_no desc", limit_page_length=0)
+	from bigdaddy_hospitality.procurement.control_tower_dash import to_inr
+
+	by_currency = None
+	if not cur:
+		for r in rows:
+			r.original_currency, r.original_amount = r.currency, r.po_amount
+		by_currency = to_inr(rows)
+		for r in rows:
+			r.currency = "INR"
+		cur = "INR"
 	today = getdate(nowdate())
+	if view == "Currency-wise":
+		from bigdaddy_hospitality.procurement.control_tower_dash import to_inr as _ti
+
+		if by_currency is None:
+			by_currency = [{"currency": cur, "pos": len(rows), "amount": sum(flt(r.po_amount) for r in rows), "amount_inr": None,
+				"outstanding_inr": None}]
+		cols = [_c("Currency", "currency_code", width=110), _c("POs", "pos", "Int", 80),
+			_c("PO Amount (own currency)", "amount", "Float", 170, precision=2), _c("PO Amount in INR", "amount_inr", "Currency", 160, options="inr"),
+			_c("Outstanding in INR", "outstanding_inr", "Currency", 160, options="inr"), _c("INR", "inr", hidden=1)]
+		data = [dict(x, currency_code=x["currency"], inr="INR") for x in by_currency]
+		chart = {"data": {"labels": [x["currency"] for x in by_currency], "datasets": [{"name": _("PO amount in INR"),
+			"values": [flt(x.get("amount_inr") or x["amount"]) for x in by_currency]}]}, "type": "bar", "colors": ["#452f78"]}
+		return cols, data, None, chart, _summary(rows, cur, today)
 	summary = _summary(rows, cur, today)
 	cols, data, chart = _view(view, rows, cur, today)
+	if by_currency is not None and cols is REGISTER:
+		# all currencies shown in INR: keep each order's own currency and amount beside it
+		cols = [dict(c) for c in cols]
+		at = next(i for i, c in enumerate(cols) if c["fieldname"] == "po_amount")
+		cols[at]["label"] = _("PO Amount (INR)")
+		cols[at + 1:at + 1] = [_c("Order Currency", "original_currency", width=80),
+			_c("Amount (order currency)", "original_amount", "Float", 130, precision=2)]
 	return cols, data, None, chart, summary
 
 
@@ -35,7 +65,15 @@ def _avg(vals):
 	return round(sum(vals) / len(vals), 1) if vals else 0
 
 
+KEY_CARDS = ("Total PO Amount", "Total POs", "Pending Approvals", "Pending Deliveries", "Overdue Deliveries", "Total Outstanding",
+	"Advance Paid", "Overdue Payments")
+
+
 def _summary(rows, cur, today):
+	return [c for c in _all_cards(rows, cur, today) if c["label"].split(" (")[0] in [_(k) for k in KEY_CARDS]]
+
+
+def _all_cards(rows, cur, today):
 	n = lambda pred: sum(1 for r in rows if pred(r))
 	s = lambda field, pred=lambda r: True: sum(flt(r.get(field)) for r in rows if pred(r))
 	return [
@@ -66,7 +104,7 @@ def _c(label, fieldname, fieldtype="Data", width=120, **kw):
 
 
 REGISTER = [
-	_c("Control Tower", "name", "Link", 110, options="BD Control Tower PO"), _c("PO No.", "po_no", width=170),
+	_c("PO No.", "po_no", width=170), _c("ERP Purchase Order", "purchase_order", "Link", 160, options="Purchase Order"),
 	_c("PO Date", "po_date", "Date", 95), _c("Vendor", "vendor_name", width=200), _c("Buyer", "buyer_manager", width=100),
 	_c("Department", "department", width=140), _c("Category", "purchase_category", width=130),
 	_c("PO Amount", "po_amount", "Currency", 120, options="currency"), _c("Approval", "approval_status", width=120),
@@ -75,7 +113,8 @@ REGISTER = [
 	_c("Invoice Value", "invoice_value", "Currency", 110, options="currency"),
 	_c("Outstanding", "outstanding_amount", "Currency", 110, options="currency"),
 	_c("PR → PO TAT", "pr_to_po_tat", "Int", 90), _c("Next Follow-up", "next_followup_date", "Date", 105),
-	_c("Company", "company", "Link", 150, options="Company"), _c("Currency", "currency", "Data", 60, hidden=1),
+	_c("Company", "company", "Link", 150, options="Company"), _c("Control Tower", "name", "Link", 110, options="BD Control Tower PO"),
+	_c("Currency", "currency", "Data", 60, hidden=1),
 ]
 
 
@@ -139,6 +178,7 @@ def _view(view, rows, cur, today):
 	if view == "Overdue Deliveries":
 		data = [r for r in rows if (r.delivery_overdue_days or 0) > 0]
 		return REGISTER, sorted(data, key=lambda r: -(r.delivery_overdue_days or 0)), None
+	return REGISTER, rows, None
 	months = {}
 	for r in rows:
 		if r.po_date:
