@@ -747,7 +747,11 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 .bd-tk-grid .bd-tk-list{max-height:330px;overflow-y:auto}.bd-tk-s6{grid-column:span 6}
 .bd-wsx-live.cards-only .bd-grid12{display:none}
 .bd-wsx-tabs{margin:16px 0 4px}
-.bd-rep{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px;align-items:start}
+.bd-rep{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px;align-items:stretch}
+.bd-rep>.bd-rep-g:first-child{grid-column:1/-1}
+.bd-rep>.bd-rep-g:first-child .bd-rep-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:16px}
+.bd-rep>.bd-rep-g:first-child .bd-rep-a{margin:0}
+@media (max-width:1300px){.bd-rep>.bd-rep-g:first-child .bd-rep-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .bd-rep-g{padding:18px 20px}
 .bd-rep-h{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:var(--bd-text);padding-bottom:12px;border-bottom:1px solid var(--bd-border-soft)}
 .bd-rep-h svg{width:18px;height:18px;fill:none;stroke:var(--bd-accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -762,7 +766,7 @@ body.bd-pos-full #page-point-of-sale .container, body.bd-pos-full #page-point-of
 .bd-rep-t b{font-size:13px;color:var(--bd-text);font-weight:600}
 .bd-rep-t span{font-size:12px;color:var(--bd-subtle);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd-rep-go{font-size:20px;color:var(--bd-muted);flex:none}
-@media (max-width:1100px){.bd-rep{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.bd-rep{grid-template-columns:minmax(0,1fr)}.bd-rep>.bd-rep-g:first-child .bd-rep-list{grid-template-columns:minmax(0,1fr)}}
 .bd-wsx[data-tabp="overview"] [data-pane]:not([data-pane~="overview"]),.bd-wsx[data-tabp="analytics"] [data-pane]:not([data-pane~="analytics"]),
 .bd-wsx[data-tabp="action"] [data-pane]:not([data-pane~="action"]),.bd-wsx[data-tabp="suppliers"] [data-pane]:not([data-pane~="suppliers"]),
 .bd-wsx[data-tabp="payments"] [data-pane]:not([data-pane~="payments"]),.bd-wsx[data-tabp="advances"] [data-pane]:not([data-pane~="advances"]),.bd-wsx[data-tabp="tasks"] [data-pane]:not([data-pane~="tasks"]),
@@ -1486,7 +1490,7 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 		const ct = (view) => `/desk/query-report/BD%20Purchase%20Control%20Tower?view=${encodeURIComponent(view)}`;
 		const groups = [
 			[__("Control Tower views"), "radar", [
-				["file-text", __("PO register"), __("Every order with delivery and payment status"), ct("PO Register"), "BD Control Tower PO"],
+				["file-text", __("PO register"), __("Delivery and payment status"), ct("PO Register"), "BD Control Tower PO"],
 				["wallet", __("Payment advice"), __("Bills to pay, with due dates"), ct("Payment Advice"), "BD Control Tower PO"],
 				["hourglass", __("Payment ageing"), __("Outstanding by days overdue"), ct("Payment Ageing"), "BD Control Tower PO"],
 				["triangle-alert", __("Overdue deliveries"), __("Goods past the expected date"), ct("Overdue Deliveries"), "BD Control Tower PO"],
@@ -1498,6 +1502,7 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 				["shopping-cart", __("PO tracker"), __("One row per order, kept in step with the ERP"), "/desk/bd-control-tower-po", "BD Control Tower PO"],
 				["clipboard-list", __("PR register"), __("Requisition lines: ordered, received, pending"), "/desk/bd-control-tower-pr", "BD Control Tower PR"],
 				["file-check", __("Vendor contracts"), __("Contracts, validity and expiry"), "/desk/bd-vendor-contract", "BD Vendor Contract"],
+				["badge-percent", __("Rate contracts"), __("Agreed item rates per supplier"), "/desk/bd-rate-contract", "BD Rate Contract"],
 				["store", __("Suppliers"), __("Supplier master with GST and MSME details"), "/desk/supplier", "Supplier"]]],
 			[__("Procurement reports"), "chart-column", [
 				["timer", __("Requisition timeline"), __("Each requisition from raised to received"), "/desk/query-report/BD%20Requisition%20Timeline", "Material Request"],
