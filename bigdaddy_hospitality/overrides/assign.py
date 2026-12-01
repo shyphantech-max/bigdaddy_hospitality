@@ -1,6 +1,7 @@
 """Assign on procurement documents: the Purchase Head only (client, 28 Nov; Purchase Manager dropped 30 Nov).
 
-Covers the form sidebar "Assign" and the list view "Assign To" action, which call these two endpoints.
+Covers the form sidebar "Assign" and the list view "Assign To", "Clear Assignment" and "Apply Assignment Rule"
+actions (1 Dec 2026: the last two were still open to purchase executives), which call the endpoints below.
 bd_assign.js hides the sidebar button for everyone else (same doctypes and roles). Assignments made by
 code (assignment rules, BD flows) call Frappe's Python functions directly and are not affected.
 """
@@ -23,7 +24,8 @@ DOCTYPES = {
 	"BD Rate Contract",
 	"BD Procurement Task",
 }
-ROLES = {"BD Purchase Head"}  # only the Purchase Head assigns (client, 30 Nov 2026)
+# the Purchase Head and the authority above them (client, 30 Nov 2026; top authority added 1 Dec 2026)
+ROLES = {"BD Purchase Head", "BD Corporate Management", "BD Ownership", "System Manager"}
 
 
 def can_assign(user: str | None = None) -> bool:
@@ -48,3 +50,19 @@ def add(args: dict[str, Any] | None = None):
 def add_multiple(args: dict[str, Any] | None = None):
 	_check(args)
 	return assign_to.add_multiple(args)
+
+
+@frappe.whitelist()
+def remove_multiple(doctype: str, names: str):
+	"""List view "Clear Assignment"."""
+	_check({"doctype": doctype})
+	return assign_to.remove_multiple(doctype, names)
+
+
+@frappe.whitelist()
+def bulk_apply(doctype: str, docnames: str | list[str]):
+	"""List view "Apply Assignment Rule"."""
+	from frappe.automation.doctype.assignment_rule import assignment_rule
+
+	_check({"doctype": doctype})
+	return assignment_rule.bulk_apply(doctype, docnames)

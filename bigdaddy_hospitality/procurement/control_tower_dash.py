@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_first_day, get_last_day, getdate, nowdate
 
+from bigdaddy_hospitality.procurement.visibility import own_dict
+
 CLOSED = ("Closed", "Cancelled")
 FIELDS = ["name", "po_no", "po_date", "company", "vendor_name", "buyer_manager", "department", "purchase_category", "currency",
 	"po_amount", "approval_status", "delivery_status", "po_status", "expected_delivery_date", "delivery_overdue_days",
@@ -317,7 +319,7 @@ def _pipeline(company, from_date, to_date) -> list:
 	for dt, label, datef, extra in PIPELINE:
 		if not frappe.db.exists("DocType", dt) or not frappe.has_permission(dt, "read"):
 			continue
-		f = dict(extra, docstatus=["<", 2])
+		f = dict(extra, docstatus=["<", 2], **own_dict(dt))  # a purchase team member: their own documents
 		if company:
 			f["company"] = company
 		if from_date and to_date:

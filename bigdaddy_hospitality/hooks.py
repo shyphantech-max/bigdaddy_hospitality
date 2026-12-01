@@ -303,11 +303,11 @@ add_to_apps_screen = [
 app_include_css = ["bigdaddy_theme.bundle.css"]
 # plain static file (no build step); bump ?v= when it changes so browsers fetch the new copy
 app_include_js = [
-	"/assets/bigdaddy_hospitality/js/bd_home.js?v=85",
+	"/assets/bigdaddy_hospitality/js/bd_home.js?v=86",
 	"/assets/bigdaddy_hospitality/js/bd_item_tax.js?v=2",
 	"/assets/bigdaddy_hospitality/js/bd_print_fix.js?v=3",
 	"/assets/bigdaddy_hospitality/js/bd_composer.js?v=12",  # e-mail composer without Email Account access
-	"/assets/bigdaddy_hospitality/js/bd_assign.js?v=3",  # Assign on procurement docs: Purchase Head / Manager
+	"/assets/bigdaddy_hospitality/js/bd_assign.js?v=4",  # Assign on procurement docs: Purchase Head / Manager
 ]
 web_include_css = ["bigdaddy_login.bundle.css"]
 web_include_js = ["bigdaddy_login.bundle.js"]
@@ -491,6 +491,8 @@ override_whitelisted_methods = {
 	# Assign / Assign To on procurement documents: Purchase Head and Purchase Manager only (overrides/assign.py)
 	"frappe.desk.form.assign_to.add": "bigdaddy_hospitality.overrides.assign.add",
 	"frappe.desk.form.assign_to.add_multiple": "bigdaddy_hospitality.overrides.assign.add_multiple",
+	"frappe.desk.form.assign_to.remove_multiple": "bigdaddy_hospitality.overrides.assign.remove_multiple",
+	"frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply": "bigdaddy_hospitality.overrides.assign.bulk_apply",
 }
 doctype_list_js = {"Request for Quotation": "public/js/bd_rfq_list.js"}
 jinja["methods"].append(f"{_P}.print_formats.bd_doc_header")
@@ -515,7 +517,7 @@ after_migrate.append(f"{_P}.direct_po.after_migrate")
 # department heads open their own dashboard (the Purchase Head could not open the Purchase Dashboard)
 after_migrate.append("bigdaddy_hospitality.setup.dashboard.open_dashboards")
 # live notifications without a page refresh, and a large pop-up for new ones
-app_include_js.append("/assets/bigdaddy_hospitality/js/bd_live.js?v=3")
+app_include_js.append("/assets/bigdaddy_hospitality/js/bd_live.js?v=4")
 # tasks: only the Purchase Head assigns or changes them; the assignee can only mark theirs complete (30 Nov 2026)
 _bd_add("ToDo", "validate", f"{_P}.assignments.todo_guard")
 _bd_add("ToDo", "on_trash", f"{_P}.assignments.todo_on_trash")
@@ -537,7 +539,7 @@ for _dt in ("Purchase Receipt", "Purchase Invoice", "Payment Entry"):
 	_bd_add(_dt, "on_cancel", f"{_CTS}.linked_event")
 scheduler_events.setdefault("daily", []).append(f"{_CTS}.resync_all")
 # form "⋯" menu: no Toggle Sidebar / Reload / Duplicate / Jump to field / Show Links / Undo / Redo / Documentation
-app_include_js.append("/assets/bigdaddy_hospitality/js/bd_form_menu.js?v=1")
+app_include_js.append("/assets/bigdaddy_hospitality/js/bd_form_menu.js?v=14")
 # Purchase Order print in the client's own layout (sample GG/26-27/PO-0537): default for Purchase Orders
 jinja["methods"].append(f"{_P}.po_print.bd_po_print")
 after_migrate.append(f"{_P}.po_print.setup")
@@ -553,3 +555,29 @@ scheduler_events.setdefault("daily", []).append(
 override_doctype_dashboards = globals().get("override_doctype_dashboards") or {}
 override_doctype_dashboards["Supplier"] = f"{_P}.supplier_links.supplier_dashboard"
 after_migrate.append("bigdaddy_hospitality.migration.vendors_contracts.setup_sidebar")
+# Dashboards: the Purchase Head and above see every figure; a purchase team member sees only their own work
+# (Control Tower rows where they are the buyer; ERP documents they created, prepared or were assigned) - 1 Dec 2026
+_V = f"{_P}.visibility"
+for _dt, _fn in (("BD Control Tower PO", "ct_po_conditions"), ("BD Control Tower PR", "ct_pr_conditions")):
+	permission_query_conditions[_dt] = f"{_V}.{_fn}"
+	has_permission[_dt] = f"{_V}.ct_has_permission"
+override_whitelisted_methods.update({
+	"frappe.desk.doctype.number_card.number_card.get_result": f"{_V}.number_card_result",
+	"frappe.desk.doctype.number_card.number_card.get_percentage_difference": f"{_V}.number_card_percentage",
+	"frappe.desk.doctype.dashboard_chart.dashboard_chart.get": f"{_V}.dashboard_chart_get",
+	"frappe.desk.query_report.run": f"{_V}.query_report_run",
+})
+# requisition list: no "Purpose" quick filter / column (1 Dec 2026)
+after_migrate.append(f"{_E}.requisition_list_tidy")
+# purchase users keep the shared procurement rail: no personal rail arrangement (1 Dec 2026)
+_bd_add("Dock", "validate", f"{_P}.purchase_view.dock_guard")
+# Lists, forms and link searches (2 Dec 2026): a purchase team member sees only their own procurement documents and the
+# chain made from them (requisition -> RFQ -> quotations -> comparison -> PO -> receipt -> bill -> payment); the Purchase
+# Head and above see everything. Added alongside any rule already on the doctype (Frappe applies all of them).
+for _dt in ("Material Request", "Request for Quotation", "Supplier Quotation", "BD Quotation Comparison", "BD Tender",
+		"Purchase Order", "Purchase Receipt", "Purchase Invoice", "Payment Entry"):
+	for _hook, _fn in ((permission_query_conditions, "erp_conditions"), (has_permission, "erp_has_permission")):
+		_prev = _hook.get(_dt)
+		_hook[_dt] = ([_prev] if isinstance(_prev, str) else list(_prev or [])) + [f"{_V}.{_fn}"]
+# report downloads follow the same rule as running the report (procurement/visibility.py)
+override_whitelisted_methods["frappe.desk.query_report.export_query"] = f"{_V}.query_report_export"

@@ -61,10 +61,25 @@ def get_line_context(item_code: str, warehouse: str | None = None, company: str 
 # ---- doc events ---------------------------------------------------------------------------------
 
 
+def _lock_requested_by(doc):
+	"""Requested By is the person who raised the requisition (client, 2 Dec 2026): the signed-in user on a new one,
+	never changed afterwards. Imports, migrations and system-created requisitions keep what they bring."""
+	system = (frappe.flags.in_import or frappe.flags.in_migrate or frappe.flags.in_patch or frappe.flags.in_install
+		or doc.flags.get("bd_system") or frappe.session.user in ("Administrator", "Guest"))
+	if doc.is_new():
+		if not system or not doc.bd_requested_by:
+			doc.bd_requested_by = frappe.session.user
+		return
+	before = frappe.db.get_value("Material Request", doc.name, "bd_requested_by")
+	if before and doc.bd_requested_by != before and not system:
+		doc.bd_requested_by = before
+	elif not doc.bd_requested_by:
+		doc.bd_requested_by = before or doc.owner
+
+
 def validate(doc, method=None):
 	doc.bd_requisition_type = requisition_type(doc.material_request_type)
-	if not doc.bd_requested_by:
-		doc.bd_requested_by = frappe.session.user
+	_lock_requested_by(doc)
 	if doc.bd_requisition_type == "Material Indent" and not doc.bd_department and not procurement_enabled():
 		frappe.throw(_("Select the Requesting Department for this Indent"))  # procurement controls default it
 

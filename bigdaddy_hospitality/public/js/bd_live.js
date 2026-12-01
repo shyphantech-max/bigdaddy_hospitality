@@ -16,8 +16,8 @@
 
 	const STYLE = `
 	.bd-live-stack{position:fixed;top:64px;right:20px;z-index:1060;display:flex;flex-direction:column;gap:12px;width:min(420px,calc(100vw - 32px));pointer-events:none}
-	.bd-live-card{pointer-events:auto;background:var(--card-bg,#fff);color:var(--text-color);border:1px solid var(--border-color);border-left:6px solid #452f78;
-		border-radius:12px;box-shadow:0 12px 32px rgba(31,26,46,.22);padding:16px 18px 14px;animation:bdLiveIn .25s ease-out}
+	.bd-live-card{pointer-events:auto;background:var(--card-bg,#fff);color:var(--text-color);border:1px solid var(--border-color);
+		border-radius:12px;box-shadow:none;padding:16px 18px 14px;animation:bdLiveIn .25s ease-out}
 	.bd-live-card .h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#452f78;margin-bottom:6px}
 	.bd-live-card .h .x{margin-left:auto;border:0;background:transparent;color:var(--text-muted);font-size:18px;line-height:1;padding:0 4px;cursor:pointer}
 	.bd-live-card .m{font-size:15px;line-height:1.45;font-weight:500;margin-bottom:10px;word-break:break-word}

@@ -1614,3 +1614,31 @@ def supplier_whatsapp_numbers(supplier: str) -> list[dict]:
 	"""The supplier's WhatsApp numbers (see whatsapp_numbers), for buttons that build their own message."""
 	frappe.has_permission("Supplier", "read", doc=supplier, throw=True)
 	return whatsapp_numbers(supplier)
+
+
+def requisition_list_tidy():
+	"""after_migrate: no "Purpose" (material_request_type) quick filter or column on the requisition list, and a
+	Priority column after Status; no Series field on the form (client, 1-2 Dec 2026): the list is already titled Purchase Requisition / Material Indent and shows the Requisition Type.
+	The field stays on the form, and links that filter on it (e.g. Material Indents) still work."""
+	import json
+
+	_ps("Material Request", "material_request_type", "in_standard_filter", 0)
+	_ps("Material Request", "material_request_type", "in_list_view", 0)
+	_ps("Material Request", "bd_priority", "in_list_view", 1)
+	# no "Series" on the form: the number is set on save (company short form, e.g. GGHPL-PR-00112; naming.before_naming)
+	_ps("Material Request", "naming_series", "hidden", 1)
+	# Requested By: the signed-in user, filled in and locked (overrides/material_request.py keeps it on the server)
+	_ps("Material Request", "bd_requested_by", "default", "__user", "Text")
+	_ps("Material Request", "bd_requested_by", "read_only", 1)
+	if frappe.db.exists("List View Settings", "Material Request"):
+		lvs = frappe.get_doc("List View Settings", "Material Request")
+		cols = json.loads(lvs.fields or "[]")
+		keep = [c for c in cols if c.get("fieldname") != "material_request_type"]
+		if not any(c.get("fieldname") == "bd_priority" for c in keep):  # Priority right after Status (coloured pill)
+			at = next((i + 1 for i, c in enumerate(keep) if c.get("fieldname") in ("status_field", "status")), 1)
+			keep.insert(at, {"fieldname": "bd_priority", "label": "Priority"})
+		if keep != cols:
+			lvs.fields = json.dumps(keep)
+			lvs.flags.ignore_permissions = True
+			lvs.save()
+	frappe.clear_cache(doctype="Material Request")

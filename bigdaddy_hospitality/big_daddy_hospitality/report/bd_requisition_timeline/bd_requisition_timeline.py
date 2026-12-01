@@ -48,6 +48,11 @@ def execute(filters=None):
 	scope = mr_conditions()
 	if scope:
 		cond.append(scope.replace("`tabMaterial Request`", "mr"))
+	# a purchase team member: only their own (procurement/visibility.py); the Purchase Head and above see all
+	from bigdaddy_hospitality.procurement.visibility import own_sql
+
+	if own := own_sql("Material Request", "mr"):
+		cond.append(own)
 	rows = frappe.db.sql(f"""select mr.name, mr.transaction_date, mr.schedule_date, mr.status, mr.workflow_state, mr.docstatus,
 			mr.bd_priority, mr.bd_department, mr.bd_requested_by, mr.owner, mr.bd_estimated_value, mr.per_ordered,
 			mr.per_received, mr.company{extra}

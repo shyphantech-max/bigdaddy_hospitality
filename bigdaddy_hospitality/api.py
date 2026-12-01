@@ -468,7 +468,14 @@ def user_outlets(user: str | None = None) -> list[str]:
 
 
 def _scope(doctype: str, profile: dict) -> dict:
-	"""Extra filters that keep an outlet-scoped user to their own outlet(s) and their own requests."""
+	"""Extra filters that keep an outlet-scoped user to their own outlet(s) and their own requests, and a
+	purchase team member to their own procurement documents (procurement/visibility.py)."""
+	from bigdaddy_hospitality.procurement.visibility import own_dict
+
+	return {**_outlet_scope(doctype, profile), **own_dict(doctype)}
+
+
+def _outlet_scope(doctype: str, profile: dict) -> dict:
 	if not profile.get("outlet_scoped"):
 		return {}
 	outlets = user_outlets() or [""]
@@ -693,6 +700,13 @@ def _workspace_layout(ws_name):
 	return card_names, chart_cols
 
 
+def _own(doctype, filters):
+	"""filters plus a purchase team member's own-document condition (procurement/visibility.py)."""
+	from bigdaddy_hospitality.procurement.visibility import add_own
+
+	return add_own(doctype, filters) if doctype else filters
+
+
 def _widgets(card_names, chart_cols, rng):
 	"""Values of the given Number Cards and data of the given Dashboard Charts, for the chosen
 	period (or each one's own period when rng is None), with the signed-in user's permissions."""
@@ -704,6 +718,7 @@ def _widgets(card_names, chart_cols, rng):
 		if not frappe.has_permission(doc.document_type, "read"):
 			continue
 		filters, dated = _with_range(frappe.parse_json(doc.filters_json or "[]"), rng)
+		filters = _own(doc.document_type, filters)
 		if dated:  # "Sales Today / This Month / This Year" are one card for a chosen period
 			same = (doc.document_type, doc.function, doc.aggregate_function_based_on, json.dumps(filters, default=str))
 			if same in seen:
@@ -757,7 +772,8 @@ def _chart_data(doc, rng):
 	Timespan condition replaced. Returns (data, time interval, follows the period?)."""
 	from frappe.desk.doctype.dashboard_chart.dashboard_chart import get as chart_get
 
-	if not rng:
+	own = doc.chart_type != "Report" and _own(doc.document_type, []) or None
+	if not rng and not own:
 		return chart_get(chart=doc.as_dict(), no_cache=1), doc.time_interval, False
 	# Frappe's @cache_source wrapper drops filters and dates when no_cache is set, so call the
 	# undecorated function directly (live, per user, nothing cached)
@@ -765,6 +781,9 @@ def _chart_data(doc, rng):
 
 	raw = inspect.unwrap(chart_get)  # past the whitelist type-check and @cache_source wrappers
 	filters, dated = _with_range(frappe.parse_json(doc.filters_json or "[]"), rng)
+	filters = _own(doc.document_type, filters) if doc.chart_type != "Report" else filters
+	if not rng:
+		return raw(chart=doc.as_dict(), filters=json.dumps(filters, default=str)), doc.time_interval, False
 	if doc.timeseries:
 		interval = _interval(rng)
 		return raw(chart=doc.as_dict(), filters=json.dumps(filters), from_date=str(rng[0]),
@@ -915,6 +934,7 @@ def card_drill(card_name: str, from_date: str | None = None, to_date: str | None
 	if not frappe.has_permission(doc.document_type, "read"):
 		raise frappe.PermissionError
 	filters, _dated = _with_range(frappe.parse_json(doc.filters_json), _range(from_date, to_date))
+	filters = _own(doc.document_type, filters)
 	return {"doctype": doc.document_type, "route_options": _route_options(filters, doc.document_type)}
 
 
@@ -933,6 +953,7 @@ def chart_drill(chart_name: str, index: int | None = None, from_date: str | None
 	doctype = doc.parent_document_type or doc.document_type
 	rng = _range(from_date, to_date)
 	filters, _dated = _with_range(frappe.parse_json(doc.filters_json or "[]"), rng)
+	filters = _own(doc.document_type, filters) if doc.chart_type != "Report" else filters
 	opts = _route_options(filters, doctype)
 	if rng and doc.timeseries and doc.based_on:
 		opts[doc.based_on] = [["between", [str(rng[0]), str(rng[1])]]]

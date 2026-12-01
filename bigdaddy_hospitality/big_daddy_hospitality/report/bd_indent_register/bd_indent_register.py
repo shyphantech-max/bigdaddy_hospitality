@@ -62,6 +62,11 @@ def data(f):
 	if f.get("warehouse"):
 		cond.append("(coalesce(mri.from_warehouse, mr.set_from_warehouse) = %(warehouse)s or mri.warehouse = %(warehouse)s)")
 
+	# a purchase team member: only their own (procurement/visibility.py); the Purchase Head and above see all
+	from bigdaddy_hospitality.procurement.visibility import own_sql
+
+	if own := own_sql("Material Request", "mr"):
+		cond.append(own)
 	rows = frappe.db.sql(
 		f"""
 		select mr.name as indent, mr.transaction_date, mr.bd_department as department,

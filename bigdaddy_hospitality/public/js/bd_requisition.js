@@ -1022,3 +1022,41 @@ frappe.ui.form.on("Material Request", {
 		material_request_type(frm) { setTimeout(() => show(frm), 50); },
 	});
 })();
+
+// Requested By shows the person's full name ("Abhishek Joshi"), not the login id; the stored value stays the user id
+// (client, 2 Dec 2026). The field is read-only: it is the signed-in user who raised the requisition.
+(function () {
+	const names = {};
+	const name_of = (uid) => {
+		if (!uid) return "";
+		if (names[uid]) return names[uid];
+		const info = frappe.user_info ? frappe.user_info(uid) : null;
+		return info && info.fullname && info.fullname !== uid ? info.fullname : null;
+	};
+	function install(frm) {
+		const df = frappe.meta.get_docfield("Material Request", "bd_requested_by");
+		if (df && !df.__bd_name) {
+			df.__bd_name = true;
+			df.formatter = (value) => frappe.utils.escape_html(name_of(value) || value || "");
+		}
+		const uid = frm && frm.doc && frm.doc.bd_requested_by;
+		if (uid && !name_of(uid)) {
+			frappe.db.get_value("User", uid, "full_name").then((r) => {
+				const n = r && r.message && r.message.full_name;
+				if (n) {
+					names[uid] = n;
+					frm.refresh_field("bd_requested_by");
+				}
+			});
+		}
+	}
+	frappe.ui.form.on("Material Request", {
+		setup: install,
+		onload: install,
+		refresh(frm) {
+			install(frm);
+			frm.refresh_field("bd_requested_by");
+		},
+		bd_requested_by: install,
+	});
+})();

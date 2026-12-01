@@ -8,7 +8,7 @@
 * They land on the Buying workspace.
 * Home screen profile "purchase_executive": purchasing figures, links and actions only (no stores tab, stock value,
   indents or item / stock-balance links).
-The Purchase Head (role profile BD Purchase Head) is not changed. Re-runnable.
+The Purchase Head gets the same "procurement only" desk (setup_purchase_head_view, 1 Dec 2026). Re-runnable.
 """
 
 import frappe
@@ -110,10 +110,90 @@ ALLOWED_DOCTYPES = ["Material Request", "Request for Quotation", "Supplier Quota
 	"BD Control Tower PO", "BD Control Tower PR", "BD Vendor Contract"]  # Purchase Control Tower (30 Nov 2026)
 HEAD_ROLES = {"BD Purchase Head", "Purchase Manager", "System Manager", "Administrator"}
 
+# ---- Purchase Head: procurement only too (client, 1 Dec 2026) --------------------------------------------------
+# The Purchase Head (e.g. Abhishek Joshi) lands straight on the Procurement home and sees only procurement; the
+# other modules are for other roles. Administrator and the top authority (TOP_ROLES) keep the whole desk.
+HEAD_ROLE = "BD Purchase Head"
+HEAD_MODULE_PROFILE = "BD Purchase Head"
+TOP_ROLES = {"Administrator", "System Manager", "BD Implementation Team", "BD Corporate Management", "BD Ownership",
+	"BD Operations Head", "Accounts Manager"}
+HEAD_WORKSPACES = [LANDING, "Purchase Dashboard"]
+HEAD_DOCTYPES = ALLOWED_DOCTYPES + ["Blanket Order", "Pricing Rule", "Purchase Taxes and Charges Template",
+	"Terms and Conditions", "Supplier Scorecard", "Supplier Scorecard Criteria", "Supplier Scorecard Standing",
+	"Supplier Scorecard Variable", "Supplier Scorecard Period", "Buying Settings", "Payment Entry", "Payment Terms Template",
+	"Payment Term", "Landed Cost Voucher", "BD Purchase Team"]
+
+
+def purchase_heads() -> list[str]:
+	"""Enabled users holding the Purchase Head role but none of the top-authority roles."""
+	users = frappe.db.sql_list("""select distinct hr.parent from `tabHas Role` hr join `tabUser` u on u.name = hr.parent
+		where hr.parenttype = 'User' and hr.role = %s and u.enabled = 1 and u.name != 'Administrator'""", HEAD_ROLE)
+	return [u for u in users if not set(frappe.get_roles(u)) & TOP_ROLES]
+
+
+def setup_purchase_head_view() -> dict:
+	"""Module profile "BD Purchase Head" (only Buying + the app's own module) on every Purchase Head, landing on the
+	Procurement home. Re-runnable:
+
+		bench --site <site> execute bigdaddy_hospitality.procurement.purchase_view.setup_purchase_head_view
+	"""
+	from frappe.utils.modules import get_blockable_module_names
+
+	mp = frappe.get_doc("Module Profile", HEAD_MODULE_PROFILE) if frappe.db.exists("Module Profile", HEAD_MODULE_PROFILE) \
+		else frappe.new_doc("Module Profile")
+	mp.module_profile_name = HEAD_MODULE_PROFILE
+	mp.set("block_modules", [{"module": m} for m in get_blockable_module_names() if m not in KEEP_MODULES])
+	mp.save(ignore_permissions=True)
+	done = []
+	for email in purchase_heads():
+		user = frappe.get_doc("User", email)
+		user.module_profile = HEAD_MODULE_PROFILE
+		if frappe.db.exists("Workspace", LANDING):
+			user.default_workspace = LANDING
+		user.flags.ignore_permissions = True
+		user.save()
+		done.append(email)
+	frappe.clear_cache()
+	frappe.db.commit()
+	return {"module_profile": HEAD_MODULE_PROFILE, "visible_modules": sorted(KEEP_MODULES), "users": done}
+
 
 def landing_for(user: str | None = None) -> dict | None:
 	user = user or frappe.session.user
 	roles = set(frappe.get_roles(user))
+	if user == "Administrator" or roles & TOP_ROLES:
+		return None  # the whole desk
+	route = "/desk/" + frappe.scrub(LANDING).replace("_", "-")
+	if HEAD_ROLE in roles:
+		return {"route": route, "workspace": LANDING, "workspaces": HEAD_WORKSPACES, "doctypes": HEAD_DOCTYPES,
+			"dashboards": ["Buying"], "head": 1}
 	if ROLE not in roles or roles & HEAD_ROLES:
 		return None
-	return {"route": "/desk/" + frappe.scrub(LANDING).replace("_", "-"), "workspace": LANDING, "doctypes": ALLOWED_DOCTYPES}
+	return {"route": route, "workspace": LANDING, "doctypes": ALLOWED_DOCTYPES}
+
+
+def dock_guard(doc, method=None):
+	"""Dock validate: the Purchase Head and the purchase executives keep the shared procurement rail; they cannot save
+	a personal rail arrangement (one brought back every module onto the Purchase Head's rail, 1 Dec 2026)."""
+	if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
+		return
+	user = doc.get("user")
+	if user and landing_for(user):
+		frappe.throw(frappe._("The procurement menu is fixed for purchase users."), frappe.PermissionError)
+
+
+def remove_personal_docks() -> list[str]:
+	"""Delete the personal rail arrangements of procurement-only users (see dock_guard). Re-runnable:
+
+		bench --site <site> execute bigdaddy_hospitality.procurement.purchase_view.remove_personal_docks
+	"""
+	users = sorted({u for u in frappe.get_all("Dock", filters={"user": ["is", "set"]}, pluck="user") if u and landing_for(u)})
+	if not users:
+		return []  # never touch the site's or the apps' own rails (user empty)
+	names = [d.name for d in frappe.get_all("Dock", filters={"user": ["in", users]}, fields=["name", "user"])
+		if d.user in users]
+	for n in names:
+		frappe.delete_doc("Dock", n, ignore_permissions=True, force=True)
+	frappe.clear_cache()
+	frappe.db.commit()
+	return names

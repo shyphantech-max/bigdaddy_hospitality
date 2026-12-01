@@ -2234,7 +2234,7 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 	else start();
 })();
 
-// ---- Purchase executives: Buying only (frappe.boot.bd_landing is set by the server for them alone) ----------
+// ---- Purchase executives and the Purchase Head: procurement only (frappe.boot.bd_landing is set by the server) -
 // Every other desk page, including this home screen, sends them back to the Buying workspace. A UI guard only:
 // what they may read or change is still decided by their roles on the server.
 (function () {
@@ -2245,10 +2245,12 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 	function allowed(route, l) {
 		const r = (route || []).map((x) => String(x == null ? "" : x));
 		const head = (r[0] || "").toLowerCase();
-		const ws = l.workspace.toLowerCase();
+		const wss = (l.workspaces || [l.workspace]).map((w) => w.toLowerCase());
+		const slug = (w) => w.replace(/ /g, "-");
 		if (!head) return false;
-		if (head === ws) return true;
-		if (head === "workspaces") return (r[1] || "").toLowerCase() === ws;
+		if (wss.includes(head) || wss.map(slug).includes(head)) return true;
+		if (head === "workspaces") return wss.includes((r[1] || "").toLowerCase());
+		if (head === "dashboard-view") return (l.dashboards || []).includes(r[1]); // Purchase Head: Buying Dashboard
 		if (DOC_VIEWS.includes(head)) {
 			if (head === "form" && r[1] === "User") return r[2] === frappe.session.user;
 			return l.doctypes.includes(r[1]);

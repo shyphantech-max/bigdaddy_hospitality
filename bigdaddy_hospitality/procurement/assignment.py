@@ -211,8 +211,10 @@ def task_validate(doc, method=None):
 def task_conditions(user=None) -> str:
 	user = user or frappe.session.user
 	roles = set(frappe.get_roles(user))
-	if user == "Administrator" or roles & HEAD_ROLES:
-		return ""
+	from bigdaddy_hospitality.procurement.visibility import FULL_VIEW_ROLES
+
+	if user == "Administrator" or roles & HEAD_ROLES or roles & FULL_VIEW_ROLES:
+		return ""  # the Purchase Head and the authority above them see every task (2 Dec 2026)
 	esc = frappe.db.escape(user)
 	teams = frappe.get_all("BD Purchase Team Member", {"user": user}, pluck="parent")
 	team_cond = f" or (ifnull(`tabBD Procurement Task`.assigned_to, '') = '' and `tabBD Procurement Task`.purchase_team in ({', '.join(frappe.db.escape(t) for t in teams)}))" if teams else ""

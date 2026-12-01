@@ -42,6 +42,11 @@ def execute(filters=None):
 	elif f.get("against") == "Without Purchase Order":
 		cond.append("ifnull(pri.purchase_order, '') = ''")
 
+	# a purchase team member: only their own (procurement/visibility.py); the Purchase Head and above see all
+	from bigdaddy_hospitality.procurement.visibility import own_sql
+
+	if own := own_sql("Purchase Receipt", "pr"):
+		cond.append(own)
 	data = frappe.db.sql(
 		f"""select pr.name as grn, pr.posting_date, pr.supplier, pri.purchase_order, pri.material_request,
 			pri.item_code, pri.item_name, pri.uom, poi.qty as po_qty, pri.received_qty, pri.qty, pri.rejected_qty,
