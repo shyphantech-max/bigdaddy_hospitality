@@ -581,3 +581,15 @@ for _dt in ("Material Request", "Request for Quotation", "Supplier Quotation", "
 		_hook[_dt] = ([_prev] if isinstance(_prev, str) else list(_prev or [])) + [f"{_V}.{_fn}"]
 # report downloads follow the same rule as running the report (procurement/visibility.py)
 override_whitelisted_methods["frappe.desk.query_report.export_query"] = f"{_V}.query_report_export"
+# Supplier Quotations come only from the vendor's filled RFQ Excel; the vendor's figures are locked (2 Dec 2026)
+_bd_add("Supplier Quotation", "before_insert", f"{_P}.vendor_quotes.before_insert")
+_bd_add("Supplier Quotation", "validate", f"{_P}.vendor_quotes.validate")
+after_migrate.append(f"{_P}.vendor_quotes.after_migrate")
+doctype_list_js["Supplier Quotation"] = "public/js/bd_sq_list.js"
+# Routine Purchase: lines matched to rate / vendor contracts, contract rate and supplier filled in (2 Dec 2026)
+_bd_add("Material Request", "validate", f"{_P}.contract_lookup.mr_validate")
+after_migrate.append(f"{_P}.contract_lookup.after_migrate")
+_bd_add("Supplier Quotation", "on_update", f"{_P}.vendor_quotes.on_update")  # manual changes after the vendor's file
+for _dt in ("Material Request", "Request for Quotation", "Supplier Quotation", "BD Quotation Comparison", "BD Tender",
+		"Purchase Order", "Purchase Receipt", "Purchase Invoice", "Payment Entry"):
+	_bd_add(_dt, "after_insert", f"{_V}.reset_cache")  # new documents count as the user's own within the same request

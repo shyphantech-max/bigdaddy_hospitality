@@ -306,3 +306,44 @@ def po_on_cancel(doc, method=None):
 	for comp in {r.bd_quotation_comparison for r in doc.items if r.get("bd_quotation_comparison")}:
 		frappe.db.set_value("BD Quotation Comparison", comp, "status", "Approved")
 
+
+
+@frappe.whitelist(methods=["POST"])
+def make_supplier_quotations(rfq: str, suppliers: str | list) -> list[dict]:
+	"""RFQ > Create > Supplier Quotation for several suppliers at once (client, 2 Dec 2026): one draft Supplier Quotation
+	per supplier, made exactly as ERPNext makes a single one. A supplier that already has a quotation for this RFQ keeps
+	it (no duplicate). Returns [{supplier, name, created}]."""
+	from erpnext.buying.doctype.request_for_quotation.request_for_quotation import make_supplier_quotation_from_rfq
+
+	suppliers = frappe.parse_json(suppliers) if isinstance(suppliers, str) else suppliers
+	doc = frappe.get_doc("Request for Quotation", rfq)
+	doc.check_permission("read")
+	if doc.docstatus != 1:
+		frappe.throw(_("Submit the Request for Quotation first"))
+	frappe.has_permission("Supplier Quotation", "create", throw=True)
+	on_rfq = {r.supplier for r in doc.suppliers}
+	out = []
+	for supplier in dict.fromkeys(s for s in suppliers or [] if s):
+		if supplier not in on_rfq:
+			frappe.throw(_("{0} is not a supplier on this Request for Quotation").format(supplier))
+		name_of = frappe.db.get_value("Supplier", supplier, "supplier_name") or supplier
+		existing = rfq_quotations(rfq).get(supplier)
+		if existing:
+			out.append({"supplier": supplier, "supplier_name": name_of, "name": existing[0]["name"], "created": 0})
+			continue
+		sq = make_supplier_quotation_from_rfq(rfq, for_supplier=supplier)
+		sq.insert()
+		out.append({"supplier": supplier, "supplier_name": name_of, "name": sq.name, "created": 1})
+	return out
+
+
+@frappe.whitelist()
+def rfq_quotations(rfq: str) -> dict:
+	"""Supplier Quotations already made for an RFQ, per supplier: {supplier: [{name, docstatus}]} (not cancelled)."""
+	frappe.get_doc("Request for Quotation", rfq).check_permission("read")
+	out = {}
+	for name, supplier, docstatus in frappe.db.sql("""select distinct sq.name, sq.supplier, sq.docstatus
+			from `tabSupplier Quotation` sq join `tabSupplier Quotation Item` i on i.parent = sq.name
+			where i.request_for_quotation = %s and sq.docstatus < 2 order by sq.creation""", rfq):
+		out.setdefault(supplier, []).append({"name": name, "docstatus": docstatus})
+	return out

@@ -499,7 +499,9 @@
 				else frm.dashboard.set_headline_alert(`<span class="indicator ${left <= 1 ? "orange" : "blue"}">${frappe.utils.escape_html(__("RFQ deadline {0} ({1} days left)", [frappe.datetime.str_to_user(d), left]))} · ${frappe.utils.escape_html(got)}</span>`);
 			}
 			if (frm.doc.docstatus === 1) {
-				frm.add_custom_button(__("Compare Supplier Quotations"), () => compare(frm.doc.name)).addClass("btn-primary");
+				// one "Quotations" menu on the RFQ toolbar (2 Dec 2026): template, upload, manual entry, then compare (added
+				// last, by the Quotations block below, so the menu follows the order of the work)
+				frappe.bd_rfq_compare = compare;
 			}
 		},
 		transaction_date(frm) {
@@ -621,8 +623,123 @@
 				frm.set_intro(__("Revoke request rejected by {0}{1}", [who(doc.bd_revoke_decided_by),
 					doc.bd_revoke_note ? ": <i>" + say(doc.bd_revoke_note) + "</i>" : ""]), "red");
 			}
-			if (head) frm.add_custom_button(__("Revoke and Edit"), () => revoke_dialog(frm, false));
-			else if (frappe.model.can_write("Request for Quotation")) frm.add_custom_button(__("Request Revoke"), () => request_dialog(frm));
+			if (head) frm.add_custom_button(__("Revoke and Edit"), () => revoke_dialog(frm, false), __("Revoke"));
+			else if (frappe.model.can_write("Request for Quotation")) frm.add_custom_button(__("Request Revoke"), () => request_dialog(frm), __("Revoke"));
+		},
+	});
+})();
+
+// RFQ > Create > Supplier Quotation (client, 2 Dec 2026): choose several suppliers at once; one draft Supplier Quotation
+// is made per supplier (a supplier that already has one for this RFQ keeps it). Replaces ERPNext's single-supplier dialog.
+(function () {
+	function make(frm) {
+		const rows = (frm.doc.suppliers || []).filter((r) => r.supplier);
+		if (!rows.length) return frappe.msgprint(__("Add the suppliers to this Request for Quotation first."));
+		frappe.xcall("bigdaddy_hospitality.procurement.sourcing.rfq_quotations", { rfq: frm.doc.name }).then((have) => {
+			have = have || {};
+			const esc = frappe.utils.escape_html;
+			const options = rows.map((r) => {
+				const sq = (have[r.supplier] || [])[0];
+				const note = sq
+					? `<span class="text-muted small">(${esc(__("quotation {0} already made", [sq.name]))})</span>`
+					: `<span class="text-muted small">(${esc(__("no quotation yet"))})</span>`;
+				return { label: `${esc(r.supplier_name || r.supplier)} ${note}`, value: r.supplier, checked: !sq };
+			});
+			const all_done = options.every((o) => !o.checked);
+			const d = new frappe.ui.Dialog({
+				title: __("Create Supplier Quotation"),
+				fields: [
+					{ fieldtype: "HTML", fieldname: "hint", options: `<p class="text-muted small mb-2">${all_done
+						? __("Every supplier on this RFQ already has a quotation. Open them from Connections, or tick a supplier to open theirs.")
+						: __("Tick the suppliers to make a draft quotation for: one is made for each, ready for their rates.")}</p>` },
+					{ fieldtype: "MultiCheck", fieldname: "suppliers", label: __("Suppliers"), reqd: 1, columns: 1, options },
+				],
+				primary_action_label: __("Create"),
+				primary_action(values) {
+					const picked = values.suppliers || [];
+					if (!picked.length) return frappe.msgprint(__("Select at least one supplier."));
+					d.hide();
+					frappe.call({
+						method: "bigdaddy_hospitality.procurement.sourcing.make_supplier_quotations",
+						args: { rfq: frm.doc.name, suppliers: picked },
+						freeze: true,
+						freeze_message: __("Creating supplier quotations..."),
+					}).then((r) => {
+						// stay on the RFQ (client, 2 Dec 2026): a short confirmation, and the quotations are under
+						// Connections > Supplier Quotation on this RFQ
+						const out = r.message || [];
+						const made = out.filter((x) => x.created).length;
+						const kept = out.length - made;
+						const msg = made
+							? __("{0} supplier quotation(s) created for this RFQ", [made]) + (kept ? " · " + __("{0} already there", [kept]) : "")
+							: __("These suppliers already have a quotation for this RFQ");
+						frappe.show_alert({ message: msg, indicator: made ? "green" : "blue" }, 6);
+						frm.reload_doc();
+					});
+				},
+			});
+			d.show();
+		});
+	}
+	// ERPNext's own handler is replaced (not added to), so only this dialog opens; re-applied whenever an RFQ form
+	// loads, since this file can load before ERPNext's RFQ script (it is shared with other forms)
+	const swap = () => {
+		const h = frappe.ui.form.handlers && frappe.ui.form.handlers["Request for Quotation"];
+		if (h) h.make_supplier_quotation = [make];
+	};
+	swap();
+	frappe.ui.form.on("Request for Quotation", { setup: swap, onload: swap, refresh: swap });
+})();
+
+// Supplier Quotations (client, 2 Dec 2026; server: procurement/vendor_quotes.py): from the RFQ, either upload the vendor's
+// filled Excel (Upload Vendor Quotation) or Create > Supplier Quotation and enter the vendor's rates by hand.
+(function () {
+	const full = () => frappe.session.user === "Administrator" || ["System Manager", "BD Implementation Team"].some((r) => frappe.user.has_role(r));
+	frappe.ui.form.on("Request for Quotation", {
+		refresh(frm) {
+			if (frm.doc.docstatus !== 1) return;
+			const tidy = () => {
+				frm.remove_custom_button(__("Import Quotation (Excel)"), __("Tools")); // = Upload Vendor Quotation
+				frm.remove_custom_button(__("Quotation Template (Excel)"), __("Tools")); // = Download Quotation Template
+			};
+			tidy();
+			setTimeout(tidy, 300);
+			const Q = __("Quotations");
+			// the Supplier Quotation entry of ERPNext's Create menu is "Enter Rates Manually" in the Quotations menu
+			frm.remove_custom_button(__("Supplier Quotation"), __("Create"));
+			setTimeout(() => frm.remove_custom_button(__("Supplier Quotation"), __("Create")), 300);
+			frm.add_custom_button(__("Download Quotation Template"), () => {
+				// the Excel the vendor fills in (one per RFQ; send it by mail / WhatsApp)
+				window.open(`/api/method/bigdaddy_hospitality.procurement.excel.download_quotation_template?rfq=${encodeURIComponent(frm.doc.name)}`);
+			}, Q);
+			frm.add_custom_button(__("Upload Vendor Quotation"), () => {
+					new frappe.ui.FileUploader({
+						allow_multiple: false,
+						restrictions: { allowed_file_types: [".xlsx"] },
+						on_success(file) {
+							frappe.xcall("bigdaddy_hospitality.procurement.excel.import_quotation", { rfq: frm.doc.name, file_url: file.file_url })
+								.then((sq) => {
+									frappe.show_alert({ message: __("Vendor quotation {0} saved from the file", [sq]), indicator: "green" }, 6);
+									frm.reload_doc();
+								});
+						},
+					});
+				}, Q);
+			frm.add_custom_button(__("Enter Rates Manually"), () => frm.trigger("make_supplier_quotation"), Q);
+			if (frappe.bd_rfq_compare) frm.add_custom_button(__("Compare Supplier Quotations"), () => frappe.bd_rfq_compare(frm.doc.name), Q);
+			frm.page.set_inner_btn_group_as_primary(Q);
+		},
+	});
+	// Supplier Quotation form (client, 2 Dec 2026): figures can be entered by hand or come from the vendor's file; the form
+	// says which, and changes made by hand after the vendor's file are written to the timeline (vendor_quotes.py)
+	frappe.ui.form.on("Supplier Quotation", {
+		refresh(frm) {
+			if (frm.doc.docstatus !== 0) return;
+			if (frm.doc.bd_vendor_file) {
+				frm.set_intro(__("Rates from the vendor's file. Any figure changed by hand is recorded in the timeline."), "blue");
+			} else if (!frm.is_new()) {
+				frm.set_intro(__("Enter the vendor's rates by hand, or upload the vendor's filled Excel on the RFQ (Upload Vendor Quotation)."), "blue");
+			}
 		},
 	});
 })();

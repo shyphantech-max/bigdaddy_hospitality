@@ -146,6 +146,12 @@ def own_names(doctype: str, user: str | None = None) -> list[str]:
 		if table == "Payment Entry Reference":
 			extra += f" and reference_doctype = {frappe.db.escape(source)}"
 		names |= set(frappe.db.sql_list(f"select distinct {col} from `tab{table}` where `{field}` in ({_in(src)}){extra}"))
+	# an amended copy (e.g. RFQ-0001-1, made when someone else cancels and amends it) stays with the original's owner
+	if names and frappe.get_meta(doctype).has_field("amended_from"):
+		frontier = set(names)
+		while frontier:
+			frontier = set(frappe.db.sql_list(f"select name from `tab{doctype}` where amended_from in ({_in(frontier)})")) - names
+			names |= frontier
 	c[key] = sorted(names)
 	return c[key]
 
@@ -310,3 +316,8 @@ def query_report_run(report_name, filters=None, user=None, ignore_prepared_repor
 	return query_report.run(report_name, filters=filters, user=user, ignore_prepared_report=ignore_prepared_report,
 		custom_columns=custom_columns, is_tree=is_tree, parent_field=parent_field,
 		are_default_filters=are_default_filters, js_filters=js_filters)
+
+
+def reset_cache(doc=None, method=None):
+	"""after_insert of the procurement documents: a document made in this request counts as the user's own at once."""
+	frappe.local.bd_visibility = {}

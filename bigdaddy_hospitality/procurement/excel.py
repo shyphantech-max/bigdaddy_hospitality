@@ -121,13 +121,43 @@ def import_quotation(rfq: str, file_url: str) -> str:
 	unknown = set(offers) - {i.request_for_quotation_item for i in sq.items}
 	if unknown:
 		frappe.throw(_("The file has lines that are not on {0}").format(doc.name))
-	sq.set("items", keep)
+	# the vendor's own file is the only way a quotation enters (procurement/vendor_quotes.py): a revised file from the
+	# same vendor updates their draft quotation for this RFQ instead of making a second one
+	draft = frappe.db.sql("""select distinct sq.name from `tabSupplier Quotation` sq
+		join `tabSupplier Quotation Item` i on i.parent = sq.name
+		where i.request_for_quotation = %s and sq.supplier = %s and sq.docstatus = 0
+		order by sq.creation limit 1""", (doc.name, supplier))
+	if frappe.db.exists("Supplier Quotation", {"supplier": supplier, "docstatus": 1, "name": ["in",
+			frappe.get_all("Supplier Quotation Item", filters={"request_for_quotation": doc.name}, pluck="parent") or [""]]}):
+		frappe.throw(_("{0} already has a submitted quotation for {1}.").format(supplier, doc.name))
+	if draft:
+		target = frappe.get_doc("Supplier Quotation", draft[0][0])
+		target.set("items", [])
+		for item in keep:
+			row = item.as_dict(no_default_fields=True)
+			row.pop("parent", None), row.pop("parentfield", None), row.pop("parenttype", None)
+			target.append("items", row)
+		sq = target
+	else:
+		sq.set("items", keep)
 	sq.bd_payment_terms = header.get("Payment Terms") or None
 	sq.bd_credit_days = cint(header.get("Credit Period (days)") or 0) or None
 	if header.get("Quotation Valid Till"):
 		sq.valid_till = getdate(header["Quotation Valid Till"])
-	sq.insert()
-	sq.add_comment("Info", _("Imported from Excel file {0}").format(f.file_name))
+	if sq.meta.has_field("bd_vendor_file"):
+		sq.bd_vendor_file = f.file_url
+	sq.flags.bd_vendor_import = True
+	frappe.flags.bd_vendor_import = True
+	try:
+		sq.save() if not sq.is_new() else sq.insert()
+	finally:
+		frappe.flags.bd_vendor_import = False
+	# the vendor's file stays on the quotation as proof
+	if not frappe.db.exists("File", {"file_url": f.file_url, "attached_to_doctype": "Supplier Quotation", "attached_to_name": sq.name}):
+		frappe.get_doc({"doctype": "File", "file_url": f.file_url, "file_name": f.file_name, "is_private": f.is_private,
+			"attached_to_doctype": "Supplier Quotation", "attached_to_name": sq.name}).insert(ignore_permissions=True)
+	sq.add_comment("Info", _("{0} from the vendor's Excel file {1}").format(
+		_("Updated") if draft else _("Imported"), f.file_name))
 	return sq.name
 
 

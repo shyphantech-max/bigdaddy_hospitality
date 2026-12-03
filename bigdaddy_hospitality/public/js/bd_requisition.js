@@ -1060,3 +1060,87 @@ frappe.ui.form.on("Material Request", {
 		bd_requested_by: install,
 	});
 })();
+
+// Contracts panel on a Routine Purchase requisition (client, 2 Dec 2026; server: procurement/contract_lookup.py):
+// for each line, the rate contract (supplier, agreed rate, validity, balance) or the vendor contracts that cover it.
+(function () {
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+	const date = (d) => (d ? frappe.datetime.str_to_user(d) : "");
+	let timer = null;
+	function render(frm) {
+		const f = frm.fields_dict.bd_contract_html;
+		if (!f) return;
+		const routine = frm.doc.material_request_type === "Purchase" && (frm.doc.bd_purchase_category || "Routine Purchase") === "Routine Purchase";
+		const items = (frm.doc.items || []).filter((r) => r.item_code);
+		if (!routine || !items.length || !frm.doc.company) {
+			f.$wrapper.html("");
+			return;
+		}
+		frappe.xcall("bigdaddy_hospitality.procurement.contract_lookup.requisition_contracts", {
+			company: frm.doc.company,
+			transaction_date: frm.doc.transaction_date,
+			purchase_category: frm.doc.bd_purchase_category,
+			items: items.map((r) => ({ item_code: r.item_code, item_name: r.item_name, uom: r.uom, bd_supplier: r.bd_supplier })),
+		}).then((res) => {
+			if (!res || !res.routine) return f.$wrapper.html("");
+			const money = (v) => format_currency(v, frappe.defaults.get_default("currency") || "INR");
+			let covered = 0;
+			const rows = items.map((r) => {
+				const info = (res.items || {})[r.item_code] || {};
+				const rc = info.rate_contract;
+				const vcs = info.vendor_contracts || [];
+				let body;
+				if (rc) {
+					covered++;
+					const rate = res.values && rc.rate != null ? `<b>${esc(money(rc.rate))}</b> / ${esc(rc.uom || r.uom)}` : "";
+					const bal = rc.contracted_qty ? ` · ${esc(__("balance"))} ${esc(rc.balance_qty)} ${esc(rc.uom || "")}` : "";
+					body = `<span class="indicator-pill green no-indicator-dot">${esc(__("Rate contract"))}</span>
+						<b>${esc(rc.supplier_name || rc.supplier)}</b> ${rate}
+						<div class="text-muted small"><a href="/desk/bd-rate-contract/${encodeURIComponent(rc.name)}" target="_blank" rel="noopener">${esc(rc.name)} ↗</a> · ${esc(__("valid till"))} ${esc(date(rc.valid_to))}${bal}${rc.payment_terms ? " · " + esc(rc.payment_terms) : ""}</div>`;
+				} else if (vcs.length) {
+					covered++;
+					body = vcs.map((v) => `<div class="mb-1"><span class="indicator-pill blue no-indicator-dot">${esc(__("Vendor contract"))}</span>
+						<b>${esc(v.vendor_name || v.supplier)}</b> <a href="/desk/bd-vendor-contract/${encodeURIComponent(v.name)}" target="_blank" rel="noopener" title="${esc(__("Open contract"))}">${esc(v.contract_no || v.name)} ↗</a>
+						<div class="text-muted small">${esc(v.items_covered || v.category || "")} · ${esc(__("valid till"))} ${esc(date(v.valid_till))}${v.days_left != null ? ` (${esc(__("{0} days left", [v.days_left]))})` : ""} · ${esc(v.scope || "")}${v.match === "items covered" ? " · " + esc(__("matched on items covered")) : v.match === "contract item" ? " · " + esc(__("item listed in the contract")) : ""}</div>${v.match === "contract item" && res.values && v.agreed_rate ? `<div class="small">${esc(__("Agreed rate"))}: <b>${esc(money(v.agreed_rate))}</b> / ${esc(v.agreed_uom || r.uom)}</div>` : ""}</div>`).join("");
+				} else {
+					body = `<span class="indicator-pill orange no-indicator-dot">${esc(__("No contract"))}</span>
+						<span class="text-muted small">${esc(__("RFQ / quotations needed"))}</span>`;
+				}
+				return `<tr><td style="width:34%"><b>${esc(r.item_code)}</b><div class="text-muted small">${esc(r.item_name || "")}</div></td><td>${body}</td></tr>`;
+			}).join("");
+			f.$wrapper.html(`<div class="bd-contracts" style="margin:24px 0 40px;padding-bottom:8px">
+				<div style="margin-bottom:8px"><b>${esc(__("Contracts"))}</b> <span class="text-muted small">${esc(__("Routine Purchase: {0} of {1} lines under contract", [covered, items.length]))}</span></div>
+				<table class="table table-bordered table-sm mb-0" style="font-size:13px;margin-top:0"><thead><tr><th>${esc(__("Item"))}</th><th>${esc(__("Contract in force on {0}", [date(res.today)]))}</th></tr></thead>
+				<tbody>${rows}</tbody></table></div>`);
+		}).catch(() => f.$wrapper.html(""));
+	}
+	// Estimated Value shown as lines are added (computed on the server exactly as on save; nothing is saved)
+	function estimate(frm) {
+		if (frm.doc.docstatus !== 0 || frm.doc.material_request_type !== "Purchase" || !frm.fields_dict.bd_estimated_value) return;
+		if (!(frm.doc.items || []).some((r) => r.item_code)) return;
+		frappe.xcall("bigdaddy_hospitality.procurement.contract_lookup.estimate", { doc: frm.doc }).then((r) => {
+			if (!r || r.estimated_value == null) return;
+			if (frm.doc.bd_estimated_value == null || flt(frm.doc.bd_estimated_value) !== flt(r.estimated_value)) {
+				frm.doc.bd_estimated_value = r.estimated_value; // display only: the server sets it again on save
+				frm.refresh_field("bd_estimated_value");
+			}
+			frm.toggle_display("bd_estimated_value", true);
+		}).catch(() => {});
+	}
+	const later = (frm) => {
+		clearTimeout(timer);
+		timer = setTimeout(() => {
+			render(frm);
+			estimate(frm);
+		}, 400);
+	};
+	frappe.ui.form.on("Material Request", {
+		refresh: later,
+		bd_purchase_category: later,
+		company: later,
+		transaction_date: later,
+		items_remove: later,
+	});
+	frappe.ui.form.on("Material Request Item", { item_code: (frm) => later(frm), uom: (frm) => later(frm), bd_supplier: (frm) => later(frm),
+		qty: (frm) => later(frm) });
+})();

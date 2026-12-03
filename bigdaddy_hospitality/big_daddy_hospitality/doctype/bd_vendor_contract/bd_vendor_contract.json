@@ -8,6 +8,7 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "contract_section",
   "supplier",
   "vendor_name",
@@ -16,25 +17,53 @@
   "scope",
   "cb_contract",
   "status",
+  "in_use",
+  "validity_section",
   "valid_from",
   "valid_till",
+  "cb_validity",
   "days_left",
-  "in_use",
+  "items_tab",
   "scope_section",
   "category",
   "contract_type",
-  "items_covered",
   "cb_scope",
+  "items_covered",
+  "items_section",
+  "contract_items",
+  "matched_items_html",
+  "commercial_tab",
+  "price_basis",
+  "contract_value",
+  "payment_terms",
+  "credit_days",
+  "cb_commercial",
+  "delivery_terms",
+  "contract_document",
+  "contacts_tab",
+  "vendor_contact_section",
+  "vendor_contact",
+  "vendor_phone",
+  "cb_vendor_contact",
+  "vendor_email",
+  "ours_section",
   "contract_by",
   "contract_by_user",
+  "cb_ours",
   "alternate_vendor",
   "remarks",
+  "source_tab",
   "source_section",
   "import_batch",
   "cb_source",
   "source_row"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Contract"
+  },
   {
    "fieldname": "contract_section",
    "fieldtype": "Section Break",
@@ -94,6 +123,17 @@
    "in_standard_filter": 1
   },
   {
+   "fieldname": "in_use",
+   "fieldtype": "Select",
+   "label": "In Use",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "validity_section",
+   "fieldtype": "Section Break",
+   "label": "Validity"
+  },
+  {
    "fieldname": "valid_from",
    "fieldtype": "Date",
    "label": "Valid From"
@@ -105,16 +145,19 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "cb_validity",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "days_left",
    "fieldtype": "Int",
    "label": "Days Left",
    "read_only": 1
   },
   {
-   "fieldname": "in_use",
-   "fieldtype": "Select",
-   "label": "In Use",
-   "options": "\nYes\nNo"
+   "fieldname": "items_tab",
+   "fieldtype": "Tab Break",
+   "label": "Items & Coverage"
   },
   {
    "fieldname": "scope_section",
@@ -134,13 +177,108 @@
    "description": "e.g. Food, Non-Food, Beverages, Engg / IT"
   },
   {
+   "fieldname": "cb_scope",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "items_covered",
    "fieldtype": "Small Text",
    "label": "Items / Services Covered"
   },
   {
-   "fieldname": "cb_scope",
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Items Under This Contract"
+  },
+  {
+   "fieldname": "contract_items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "BD Vendor Contract Item",
+   "description": "The items this contract covers. A Routine Purchase requisition for these items shows this contract (and its agreed rate, if set)."
+  },
+  {
+   "fieldname": "matched_items_html",
+   "fieldtype": "HTML",
+   "label": "Matching Items"
+  },
+  {
+   "fieldname": "commercial_tab",
+   "fieldtype": "Tab Break",
+   "label": "Commercial Terms"
+  },
+  {
+   "fieldname": "price_basis",
+   "fieldtype": "Select",
+   "label": "Price Basis",
+   "options": "\nFixed rates per item\nRate list (attached)\nDiscount on MRP / list price\nAs per quotation each time"
+  },
+  {
+   "fieldname": "contract_value",
+   "fieldtype": "Currency",
+   "label": "Contract Value",
+   "description": "Total value agreed for the contract period, if any"
+  },
+  {
+   "fieldname": "payment_terms",
+   "fieldtype": "Small Text",
+   "label": "Payment Terms"
+  },
+  {
+   "fieldname": "credit_days",
+   "fieldtype": "Int",
+   "label": "Credit Period (days)"
+  },
+  {
+   "fieldname": "cb_commercial",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "delivery_terms",
+   "fieldtype": "Small Text",
+   "label": "Delivery Terms",
+   "description": "e.g. delivery within 2 days of PO, free delivery to stores"
+  },
+  {
+   "fieldname": "contract_document",
+   "fieldtype": "Attach",
+   "label": "Signed Contract (PDF)"
+  },
+  {
+   "fieldname": "contacts_tab",
+   "fieldtype": "Tab Break",
+   "label": "Contacts"
+  },
+  {
+   "fieldname": "vendor_contact_section",
+   "fieldtype": "Section Break",
+   "label": "Vendor Contact"
+  },
+  {
+   "fieldname": "vendor_contact",
+   "fieldtype": "Data",
+   "label": "Contact Person"
+  },
+  {
+   "fieldname": "vendor_phone",
+   "fieldtype": "Data",
+   "label": "Phone",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "cb_vendor_contact",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vendor_email",
+   "fieldtype": "Data",
+   "label": "E-mail",
+   "options": "Email"
+  },
+  {
+   "fieldname": "ours_section",
+   "fieldtype": "Section Break",
+   "label": "Our Side"
   },
   {
    "fieldname": "contract_by",
@@ -152,6 +290,10 @@
    "fieldtype": "Link",
    "label": "Contract By (user)",
    "options": "User"
+  },
+  {
+   "fieldname": "cb_ours",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "alternate_vendor",
@@ -166,9 +308,14 @@
    "label": "Remarks"
   },
   {
+   "fieldname": "source_tab",
+   "fieldtype": "Tab Break",
+   "label": "Source"
+  },
+  {
    "fieldname": "source_section",
    "fieldtype": "Section Break",
-   "label": "Source",
+   "label": "Imported From",
    "collapsible": 1
   },
   {
@@ -190,7 +337,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-01 02:00:00.000000",
+ "modified": "2026-12-02 10:30:00.000000",
  "modified_by": "Administrator",
  "module": "Big Daddy Hospitality",
  "name": "BD Vendor Contract",
