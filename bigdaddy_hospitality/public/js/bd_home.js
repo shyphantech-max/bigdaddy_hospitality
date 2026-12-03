@@ -1412,7 +1412,7 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 				R("banknote", "Accounts Payable", "Accounts Payable", "Purchase Invoice")],
 		},
 		Stock: {
-			tab: "stores", eyebrow: "Stock", title: "Stores & Inventory",
+			tab: "stores", eyebrow: "Stores", title: "Stores & Inventory",
 			sub: "Stock value, indents and issues across every location. Click any card or chart to see the details.",
 			create: [["arrow-left-right", "Stock Entry"], ["clipboard-list", "Material Request", "Material Indent", { material_request_type: "Material Transfer" }], ["package-check", "Purchase Receipt"], ["package-plus", "Item"]],
 			reports: [R("clipboard-check", "Indent Register", "BD Indent Register", "Material Request"),
@@ -1529,7 +1529,7 @@ body.bd-ws-buying #page-Workspaces .ce-block:has(.dashboard-widget-box){display:
 		document.body.classList.toggle("bd-ws-buying", !!t && t.kind === "ws" && t.name === "Buying" && can_read("BD Control Tower PO"));
 		document.querySelectorAll(".bd-wsx").forEach((el) => { if (!t || el.dataset.key !== t.key) el.remove(); });
 		// display names of workspaces (the route stays /desk/<workspace>)
-		const shown = t && t.kind === "ws" && { Buying: __("Procurement") }[t.name];
+		const shown = t && t.kind === "ws" && { Buying: __("Procurement"), Stock: __("Stores") }[t.name];
 		if (shown) {
 			document.querySelectorAll(".es-breadcrumbs__label, #page-Workspaces .page-head .title-text").forEach((el) => {
 				if (el.children.length === 0 && el.textContent.trim() === t.name) el.textContent = shown;

@@ -117,7 +117,7 @@ def hide_duplicate_dashboard_links() -> list[str]:
 
 
 # Sidebar header titles shown to users (the module, workspace and its /desk/<route> stay the same).
-SIDEBAR_TITLES = {"Buying": "Procurement"}
+SIDEBAR_TITLES = {"Buying": "Procurement", "Stock": "Stores"}
 
 
 def rename_sidebar_titles() -> list[str]:

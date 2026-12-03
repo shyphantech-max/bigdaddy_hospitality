@@ -168,7 +168,9 @@ def landing_for(user: str | None = None) -> dict | None:
 		return {"route": route, "workspace": LANDING, "workspaces": HEAD_WORKSPACES, "doctypes": HEAD_DOCTYPES,
 			"dashboards": ["Buying"], "head": 1}
 	if ROLE not in roles or roles & HEAD_ROLES:
-		return None
+		from bigdaddy_hospitality.setup.stores_view import landing_for as stores_landing
+
+		return stores_landing(user, roles)  # stores users: Stores only (3 Dec 2026)
 	return {"route": route, "workspace": LANDING, "doctypes": ALLOWED_DOCTYPES}
 
 
